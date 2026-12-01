@@ -119,6 +119,37 @@ public class CustomerService {
         return toDto(customer);
     }
 
+    @Transactional
+    public CustomerResponse updateCustomerByAdmin(Long customerId, CustomerUpdateRequest req, String adminUsername) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new IllegalArgumentException("Customer not found: " + customerId));
+        User user = customer.getUser();
+        String newEmail = req.getEmail().trim().toLowerCase();
+        if (!user.getEmail().equalsIgnoreCase(newEmail) && userRepository.existsByEmail(newEmail)) {
+            throw new IllegalArgumentException("Email is already in use by another account.");
+        }
+        user.setEmail(newEmail);
+        userRepository.save(user);
+        customer.updateContactDetails(req.getFullName().trim(), req.getPhone().trim(), req.getAddress().trim());
+        customer.setDateOfBirth(req.getDateOfBirth());
+        customer.setIdProofNumber(req.getIdProofNumber());
+        Customer saved = customerRepository.save(customer);
+        securityAuditService.recordAudit("CUSTOMER", customerId, "ADMIN_UPDATED", adminUsername,
+                null, saved.getFullName(), "Admin updated customer details");
+        return toDto(saved);
+    }
+
+    @Transactional
+    public CustomerResponse deactivateCustomer(Long customerId, String adminUsername) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new IllegalArgumentException("Customer not found: " + customerId));
+        customer.getUser().setEnabled(false);
+        userRepository.save(customer.getUser());
+        securityAuditService.recordAudit("CUSTOMER", customerId, "DEACTIVATED", adminUsername,
+                "ACTIVE", "INACTIVE", "Admin deactivated customer account");
+        return toDto(customer);
+    }
+
     public CustomerResponse toDto(Customer c) {
         return new CustomerResponse(
                 c.getCustomerId(),
@@ -131,6 +162,7 @@ public class CustomerService {
                 c.getDateOfBirth(),
                 c.getIdProofNumber(),
                 c.displayDetails(),
+                c.getUser().isEnabled(),
                 c.getCreatedAt()
         );
     }

@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -30,6 +31,21 @@ public class CustomerController {
                                                           Authentication authentication) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(customerService.createCustomerByAdmin(req, authentication.getName()));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CustomerResponse> updateByAdmin(@PathVariable Long id,
+                                                          @Valid @RequestBody CustomerUpdateRequest req,
+                                                          Authentication authentication) {
+        return ResponseEntity.ok(customerService.updateCustomerByAdmin(id, req, authentication.getName()));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CustomerResponse> deactivateByAdmin(@PathVariable Long id,
+                                                               Authentication authentication) {
+        return ResponseEntity.ok(customerService.deactivateCustomer(id, authentication.getName()));
     }
 
     @GetMapping("/me")

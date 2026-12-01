@@ -63,6 +63,7 @@ function renderSidebarLayout(user, activeKey, pageTitle) {
     const isAdmin = user.role === 'ADMIN';
     const navItems = isAdmin ? [
         { key: 'admin-dashboard', label: 'Admin Dashboard', href: '/admin-dashboard.html' },
+        { key: 'customers', label: 'Customers', href: '/customers.html' },
         { key: 'products', label: 'Insurance Products', href: '/products.html' },
         { key: 'product-form', label: 'Add / Edit Product', href: '/product-form.html' },
         { key: 'policy-details', label: 'All Policies', href: '/policy-details.html' },

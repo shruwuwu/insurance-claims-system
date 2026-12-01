@@ -22,6 +22,7 @@ public final class CustomerDto {
             LocalDate dateOfBirth,
             String idProofNumber,
             String summaryLine,
+            boolean active,
             LocalDateTime createdAt
     ) {
     }

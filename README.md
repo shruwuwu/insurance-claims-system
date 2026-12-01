@@ -24,10 +24,11 @@ The supplied sample data includes an administrator (`admin`) and customer (`arju
 
 ## Roles and main workflows
 
-- ADMIN: dashboard, products, all policies, claims review, payment ledger, security events, customer records through the customer API.
+- ADMIN: dashboard, customers (list/add/edit/deactivate), products, all policies, claims review, payment ledger, security events.
 - CUSTOMER: dashboard, product browsing, policy purchase, simulated payments, own claims and payment history, profile.
 - A policy purchase creates a pending policy; premium payment is simulated and recorded by the backend.
 - Upload a supporting file from the claim detail page after submitting a claim. (Claim documents are attached through the authenticated document API.)
+- Admin profile displays username and role read-only because the current backend has no administrator profile update endpoint.
 
 ## API and database docs
 

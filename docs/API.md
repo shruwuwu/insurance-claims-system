@@ -9,6 +9,7 @@ All protected routes use the Spring Security session established by `/api/auth/l
 | POST | `/api/auth/logout` | End session |
 | GET | `/api/auth/me` | Current session user |
 | GET, POST | `/api/customers` | List customers (admin), create customer (admin) |
+| PUT, DELETE | `/api/customers/{id}` | Update or deactivate customer (admin only; deactivation disables login) |
 | GET, PUT | `/api/customers/me` | Read/update own profile |
 | GET | `/api/customers/{id}` | Read customer (role/ownership checked) |
 | GET, POST | `/api/products` | List products, create product (admin) |

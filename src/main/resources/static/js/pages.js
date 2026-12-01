@@ -1,6 +1,6 @@
 // Page actions for payments, claims, profile and security.
 async function startPage(page) {
-    const roles = page === 'security-dashboard' ? ['ADMIN'] : null;
+    const roles = ['security-dashboard', 'customers'].includes(page) ? ['ADMIN'] : null;
     const user = await requireAuth(roles);
     if (!user) return;
     const titles = { payment: 'Pay Premium', 'payment-history': 'Payment History', 'submit-claim': 'Submit Claim', claims: user.role === 'ADMIN' ? 'Claims Management' : 'My Claims', 'claim-details': 'Claim Details', 'security-dashboard': 'Security Dashboard', profile: 'My Profile' };
@@ -13,7 +13,51 @@ async function startPage(page) {
         if (page === 'claim-details') await claimDetailsPage(user);
         if (page === 'security-dashboard') await securityPage();
         if (page === 'profile') await profilePage(user);
+        if (page === 'customers') await customersPage();
     } catch (err) { showAlert('alert-box', err.message); }
+}
+
+let customerRows = [];
+async function customersPage() {
+    await loadCustomers();
+    document.getElementById('customer-form').addEventListener('submit', saveCustomer);
+}
+async function loadCustomers() {
+    customerRows = await apiFetch('/api/customers');
+    document.getElementById('customer-rows').innerHTML = customerRows.map(c => `<tr><td>${escapeHtml(c.fullName)}</td><td>${escapeHtml(c.username)}</td><td>${escapeHtml(c.email)}</td><td>${escapeHtml(c.phone)}</td><td>${c.active ? statusBadge('ACTIVE') : statusBadge('INACTIVE')}</td><td><button class="btn btn-sm btn-outline-navy" onclick="editCustomer(${c.customerId})">Edit</button> ${c.active ? `<button class="btn btn-sm btn-outline-danger" onclick="deactivateCustomer(${c.customerId})">Deactivate</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="text-muted">No customers found.</td></tr>';
+}
+function openCustomerForm(customer = null) {
+    const form = document.getElementById('customer-form');
+    form.reset();
+    document.getElementById('customerId').value = customer?.customerId || '';
+    document.getElementById('customer-form-title').textContent = customer ? `Edit ${customer.username}` : 'Add customer';
+    document.querySelectorAll('.create-only').forEach(el => el.classList.toggle('d-none', !!customer));
+    ['fullName','email','phone','address','dateOfBirth','idProofNumber'].forEach(k => document.getElementById(k).value = customer?.[k] || '');
+    document.getElementById('form-error').innerHTML = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('customer-modal')).show();
+}
+function editCustomer(id) { openCustomerForm(customerRows.find(c => c.customerId === id)); }
+async function saveCustomer(e) {
+    e.preventDefault();
+    const id = document.getElementById('customerId').value;
+    const body = {};
+    ['fullName','email','phone','address','dateOfBirth','idProofNumber'].forEach(k => body[k] = document.getElementById(k).value || null);
+    try {
+        if (id) await apiFetch(`/api/customers/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+        else {
+            body.username = document.getElementById('username').value.trim();
+            body.password = document.getElementById('password').value;
+            await apiFetch('/api/customers', { method: 'POST', body: JSON.stringify(body) });
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('customer-modal')).hide();
+        showAlert('alert-box', id ? 'Customer updated.' : 'Customer account created.', 'success');
+        await loadCustomers();
+    } catch (err) { showAlert('form-error', err.message); }
+}
+async function deactivateCustomer(id) {
+    if (!confirm('Deactivate this customer account? They will no longer be able to log in.')) return;
+    try { await apiFetch(`/api/customers/${id}`, { method: 'DELETE' }); showAlert('alert-box', 'Customer deactivated.', 'success'); await loadCustomers(); }
+    catch (err) { showAlert('alert-box', err.message); }
 }
 
 async function paymentPage() {
