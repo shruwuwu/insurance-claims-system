@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Insurance Products - BMSCE Insurance</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body>
+<div class="app-shell">
+    <aside id="sidebar-container" class="sidebar"></aside>
+    <div class="main-area">
+        <header class="topbar">
+            <h5 id="topbar-title" class="mb-0 fw-bold" style="color: var(--navy-primary);">Insurance Products</h5>
+            <div id="topbar-user" class="small text-muted"></div>
+        </header>
+
+        <main class="page-content">
+            <div id="alert-box"></div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div class="d-flex gap-2 align-items-center">
+                    <label class="small fw-semibold">Filter Category:</label>
+                    <select id="cat-filter" class="form-select form-select-sm" style="width: 180px;">
+                        <option value="">All Categories</option>
+                        <option value="HEALTH">Health Insurance</option>
+                        <option value="LIFE">Life Insurance</option>
+                        <option value="MOTOR">Motor Insurance</option>
+                        <option value="TRAVEL">Travel Insurance</option>
+                    </select>
+                </div>
+                <div id="admin-add-btn"></div>
+            </div>
+
+            <div class="row g-3" id="products-grid"></div>
+        </main>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/app.js"></script>
+<script>
+    let currentUser = null;
+
+    async function loadProducts() {
+        const category = document.getElementById('cat-filter').value;
+        const isAdmin = currentUser.role === 'ADMIN';
+        let url = `/api/products?activeOnly=${!isAdmin}`;
+        if (category) url += `&category=${category}`;
+
+        try {
+            const products = await apiFetch(url);
+            const grid = document.getElementById('products-grid');
+            if (!products.length) {
+                grid.innerHTML = '<div class="col-12"><div class="alert alert-light border">No products match this filter.</div></div>';
+                return;
+            }
+            grid.innerHTML = products.map(p => `
+                <div class="col-md-6 col-lg-4">
+                    <div class="card card-clean h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="badge bg-primary">${p.category}</span>
+                            ${statusBadge(p.status)}
+                        </div>
+                        <div class="card-body d-flex flex-column">
+                            <h6 class="fw-bold" style="color: var(--navy-primary);">${escapeHtml(p.productName)}</h6>
+                            <p class="small text-muted flex-grow-1">${escapeHtml(p.description)}</p>
+                            <ul class="list-unstyled small mb-3">
+                                <li><strong>Coverage:</strong> ${formatINR(p.coverageAmount)}</li>
+                                <li><strong>Base Premium:</strong> ${formatINR(p.basePremium)}</li>
+                                <li><strong>Duration:</strong> ${p.durationMonths} months</li>
+                            </ul>
+                            ${isAdmin ? `
+                                <div class="d-flex gap-2">
+                                    <a href="/product-form.html?id=${p.productId}" class="btn btn-sm btn-outline-navy">Edit</a>
+                                    <button class="btn btn-sm btn-outline-warning" onclick="toggleProductStatus(${p.productId}, '${p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}')">
+                                        ${p.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.productId})">Delete</button>
+                                </div>
+                            ` : `
+                                <a href="/purchase-policy.html?productId=${p.productId}" class="btn btn-sm btn-navy w-100">Get Quote &amp; Buy</a>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        } catch (err) {
+            showAlert('alert-box', err.message, 'danger');
+        }
+    }
+
+    async function toggleProductStatus(id, newStatus) {
+        try {
+            await apiFetch(`/api/products/${id}/status?status=${newStatus}`, { method: 'PUT' });
+            showAlert('alert-box', `Product status updated to ${newStatus}.`, 'success');
+            loadProducts();
+        } catch (err) {
+            showAlert('alert-box', err.message, 'danger');
+        }
+    }
+
+    async function deleteProduct(id) {
+        if (!confirm('Delete or deactivate this product?')) return;
+        try {
+            const res = await apiFetch(`/api/products/${id}`, { method: 'DELETE' });
+            showAlert('alert-box', res.message, 'info');
+            loadProducts();
+        } catch (err) {
+            showAlert('alert-box', err.message, 'danger');
+        }
+    }
+
+    (async () => {
+        currentUser = await requireAuth();
+        if (!currentUser) return;
+        renderSidebarLayout(currentUser, 'products', 'Insurance Products');
+        if (currentUser.role === 'ADMIN') {
+            document.getElementById('admin-add-btn').innerHTML =
+                '<a href="/product-form.html" class="btn btn-sm btn-navy">+ Add Insurance Product</a>';
+        }
+        document.getElementById('cat-filter').addEventListener('change', loadProducts);
+        loadProducts();
+    })();
+</script>
+</body>
+</html>

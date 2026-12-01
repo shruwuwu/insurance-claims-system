@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Policy - BMSCE Insurance</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body>
+<div class="app-shell">
+    <aside id="sidebar-container" class="sidebar"></aside>
+    <div class="main-area">
+        <header class="topbar">
+            <h5 id="topbar-title" class="mb-0 fw-bold" style="color: var(--navy-primary);">Purchase Policy</h5>
+            <div id="topbar-user" class="small text-muted"></div>
+        </header>
+
+        <main class="page-content">
+            <div id="alert-box"></div>
+            <div class="row g-3">
+                <div class="col-lg-7">
+                    <div class="card card-clean">
+                        <div class="card-header">Configure Your Policy</div>
+                        <div class="card-body">
+                            <form id="purchase-form">
+                                <div class="mb-3">
+                                    <label class="form-label">Select Insurance Product *</label>
+                                    <select id="productId" class="form-select" required></select>
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Coverage Amount (Rs.) *</label>
+                                        <input type="number" id="coverageAmount" class="form-control" min="1000" step="1000" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Duration (Months) *</label>
+                                        <input type="number" id="durationMonths" class="form-control" min="1" max="120" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Start Date</label>
+                                        <input type="date" id="startDate" class="form-control">
+                                    </div>
+                                </div>
+                                <div class="mt-4 d-flex gap-2">
+                                    <button type="button" id="quote-btn" class="btn btn-outline-navy">Calculate Quote</button>
+                                    <button type="submit" class="btn btn-navy">Purchase Policy</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="card card-clean">
+                        <div class="card-header">Live Policy Quotation</div>
+                        <div class="card-body" id="quote-box">
+                            <p class="text-muted small mb-0">Select a product and click "Calculate Quote" to preview the calculated premium.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/app.js"></script>
+<script>
+    let productMap = {};
+
+    function applySelectedDefaults() {
+        const pid = document.getElementById('productId').value;
+        const p = productMap[pid];
+        if (p) {
+            document.getElementById('coverageAmount').value = p.coverageAmount;
+            document.getElementById('durationMonths').value = p.durationMonths;
+        }
+    }
+
+    async function fetchQuote() {
+        try {
+            const quote = await apiFetch('/api/policies/quote', {
+                method: 'POST',
+                body: JSON.stringify({
+                    productId: Number(document.getElementById('productId').value),
+                    coverageAmount: Number(document.getElementById('coverageAmount').value),
+                    durationMonths: Number(document.getElementById('durationMonths').value)
+                })
+            });
+            document.getElementById('quote-box').innerHTML = `
+                <h6 class="fw-bold" style="color: var(--navy-primary);">${escapeHtml(quote.productName)}</h6>
+                <div class="mb-2"><span class="badge bg-primary">${quote.category}</span></div>
+                <table class="table table-sm mb-2">
+                    <tr><th>Coverage:</th><td>${formatINR(quote.coverageAmount)}</td></tr>
+                    <tr><th>Duration:</th><td>${quote.durationMonths} months</td></tr>
+                    <tr><th>Calculated Premium:</th><td class="fw-bold text-success">${formatINR(quote.calculatedPremium)}</td></tr>
+                </table>
+                <div class="small text-muted bg-light p-2 rounded border">${escapeHtml(quote.formulaSummary)}</div>
+            `;
+        } catch (err) {
+            showAlert('alert-box', err.message, 'danger');
+        }
+    }
+
+    (async () => {
+        const user = await requireAuth(['CUSTOMER']);
+        if (!user) return;
+        renderSidebarLayout(user, 'purchase-policy', 'Purchase Policy');
+
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('startDate').value = today;
+
+        try {
+            const products = await apiFetch('/api/products?activeOnly=true');
+            const select = document.getElementById('productId');
+            select.innerHTML = products.map(p => {
+                productMap[p.productId] = p;
+                return `<option value="${p.productId}">${escapeHtml(p.productName)} (${p.category})</option>`;
+            }).join('');
+
+            const preselect = new URLSearchParams(window.location.search).get('productId');
+            if (preselect && productMap[preselect]) {
+                select.value = preselect;
+            }
+            applySelectedDefaults();
+            fetchQuote();
+        } catch (err) {
+            showAlert('alert-box', err.message, 'danger');
+        }
+    })();
+
+    document.getElementById('productId').addEventListener('change', () => {
+        applySelectedDefaults();
+        fetchQuote();
+    });
+    document.getElementById('quote-btn').addEventListener('click', fetchQuote);
+
+    document.getElementById('purchase-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            const pol = await apiFetch('/api/policies', {
+                method: 'POST',
+                body: JSON.stringify({
+                    productId: Number(document.getElementById('productId').value),
+                    coverageAmount: Number(document.getElementById('coverageAmount').value),
+                    durationMonths: Number(document.getElementById('durationMonths').value),
+                    startDate: document.getElementById('startDate').value || null
+                })
+            });
+            showAlert('alert-box', `Policy ${pol.policyNumber} created (Status: PENDING). Redirecting to payment...`, 'success');
+            setTimeout(() => { window.location.href = `/payment.html?policyId=${pol.policyId}`; }, 1200);
+        } catch (err) {
+            showAlert('alert-box', err.message, 'danger');
+        }
+    });
+</script>
+</body>
+</html>
