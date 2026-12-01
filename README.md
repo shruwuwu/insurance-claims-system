@@ -20,7 +20,14 @@ The Spring Boot app serves both REST endpoints and the static frontend. Bootstra
 
 ## Demo accounts
 
-The supplied sample data includes an administrator (`admin`) and customer (`arjun`). The demo passwords are displayed on the login page and in `database/sample-data.sql`; change them for any non-demo use. Customer registration is also available on the login screen.
+The supplied local sample data includes these demo accounts:
+
+| Role | Username | Local demo password |
+|---|---|---|
+| Administrator | `admin` | `Admin@123` |
+| Customer | `arjun` | `Customer@123` |
+
+These credentials are for the local sample database only. `SecurityModuleTest` logs in as both accounts and verifies their roles. Do not use these passwords outside the local demo. Customer registration is also available on the login screen.
 
 ## Roles and main workflows
 
