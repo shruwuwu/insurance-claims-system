@@ -35,7 +35,7 @@ These credentials are for the local sample database only. `SecurityModuleTest` l
 - CUSTOMER: dashboard, product browsing, policy purchase, simulated payments, own claims and payment history, profile.
 - A policy purchase creates a pending policy; premium payment is simulated and recorded by the backend.
 - Upload a supporting file from the claim detail page after submitting a claim. (Claim documents are attached through the authenticated document API.)
-- Admin profile displays username and role read-only because the current backend has no administrator profile update endpoint.
+- Admin profile displays the authenticated username, email, and role as read-only details. Editing is unavailable because the current backend has no administrator profile update endpoint.
 
 ## API and database docs
 

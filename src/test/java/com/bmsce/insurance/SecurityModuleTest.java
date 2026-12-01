@@ -38,6 +38,12 @@ class SecurityModuleTest {
         MockHttpSession adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
         assertNotNull(adminSession);
 
+        mockMvc.perform(get("/api/auth/me").session(adminSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("admin"))
+                .andExpect(jsonPath("$.email").value("admin@bmsceinsurance.in"))
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+
         mockMvc.perform(get("/api/security/dashboard").session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalSuccessfulLogins").isNumber());

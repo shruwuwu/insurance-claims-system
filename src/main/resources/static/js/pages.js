@@ -129,7 +129,7 @@ async function unlockAccount(id) { try { await apiFetch(`/api/security/users/${i
 
 async function profilePage(user) {
     if (user.role === 'ADMIN') {
-        document.getElementById('profile-form').innerHTML = `<div class="col-md-6"><label class="form-label">Username</label><input class="form-control" value="${escapeHtml(user.username)}" readonly></div><div class="col-md-6"><label class="form-label">Role</label><input class="form-control" value="${escapeHtml(user.role)}" readonly></div><div class="col-md-12"><p class="text-muted mb-0">Administrator account profile editing is not provided by the current backend API.</p></div>`;
+        document.getElementById('profile-form').innerHTML = `<div class="col-md-4"><label class="form-label">Username</label><input class="form-control" value="${escapeHtml(user.username)}" readonly></div><div class="col-md-4"><label class="form-label">Email</label><input class="form-control" value="${escapeHtml(user.email)}" readonly></div><div class="col-md-4"><label class="form-label">Role</label><input class="form-control" value="${escapeHtml(user.role)}" readonly></div><div class="col-md-12"><p class="text-muted mb-0">Administrator account profile editing is not provided by the current backend API.</p></div>`;
         return;
     }
     const c = await apiFetch('/api/customers/me');
