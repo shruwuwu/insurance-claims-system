@@ -12,7 +12,7 @@ async function startPage(page) {
         if (page === 'claims') await claimsPage(user);
         if (page === 'claim-details') await claimDetailsPage(user);
         if (page === 'security-dashboard') await securityPage();
-        if (page === 'profile') await profilePage();
+        if (page === 'profile') await profilePage(user);
     } catch (err) { showAlert('alert-box', err.message); }
 }
 
@@ -83,7 +83,11 @@ async function securityPage() {
 async function investigateEvent(id) { try { await apiFetch(`/api/security/events/${id}/investigate`,{method:'PUT'}); location.reload(); } catch(e) { showAlert('alert-box',e.message); } }
 async function unlockAccount(id) { try { await apiFetch(`/api/security/users/${id}/unlock`,{method:'PUT'}); location.reload(); } catch(e) { showAlert('alert-box',e.message); } }
 
-async function profilePage() {
+async function profilePage(user) {
+    if (user.role === 'ADMIN') {
+        document.getElementById('profile-form').innerHTML = `<div class="col-md-6"><label class="form-label">Username</label><input class="form-control" value="${escapeHtml(user.username)}" readonly></div><div class="col-md-6"><label class="form-label">Role</label><input class="form-control" value="${escapeHtml(user.role)}" readonly></div><div class="col-md-12"><p class="text-muted mb-0">Administrator account profile editing is not provided by the current backend API.</p></div>`;
+        return;
+    }
     const c = await apiFetch('/api/customers/me');
     ['fullName','email','phone','address','dateOfBirth','idProofNumber'].forEach(k=>document.getElementById(k).value=c[k] || '');
     document.getElementById('profile-form').addEventListener('submit',async e=>{ e.preventDefault(); const body={}; ['fullName','email','phone','address','dateOfBirth','idProofNumber'].forEach(k=>body[k]=document.getElementById(k).value || null); try { await apiFetch('/api/customers/me',{method:'PUT',body:JSON.stringify(body)}); showAlert('alert-box','Profile updated.','success'); } catch(err) { showAlert('alert-box',err.message); } });
