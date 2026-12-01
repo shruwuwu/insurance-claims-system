@@ -39,6 +39,7 @@ class EndToEndFlowTest {
         Long createdProductId = null;
         Long createdPolicyId = null;
         Long createdClaimId = null;
+        Long rejectedClaimId = null;
         Long createdCustomerId = null;
         Long createdUserId = null;
 
@@ -95,6 +96,10 @@ class EndToEndFlowTest {
                     .andExpect(status().isOk())
                     .andReturn();
             MockHttpSession custSession = (MockHttpSession) custLogin.getRequest().getSession(false);
+
+            // Protected routes reject anonymous users and customer access to admin data.
+            mockMvc.perform(get("/api/policies")).andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/reports/summary").session(custSession)).andExpect(status().isForbidden());
 
             // 3. Customer requests quotation and purchases policy
             mockMvc.perform(post("/api/policies/quote")
@@ -168,6 +173,22 @@ class EndToEndFlowTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.claimStatus").value("APPROVED"));
 
+            // A second claim exercises the rejection path and persists the reason.
+            MvcResult rejectedRes = mockMvc.perform(post("/api/claims")
+                            .session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"policyId\":" + createdPolicyId + ",\"incidentDate\":\"" + today + "\",\"incidentDescription\":\"Test rejection path\",\"requestedAmount\":12000}"))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            rejectedClaimId = objectMapper.readTree(rejectedRes.getResponse().getContentAsString()).get("claimId").asLong();
+            mockMvc.perform(put("/api/claims/" + rejectedClaimId + "/reject")
+                            .session(adminSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"rejectionReason\":\"Supporting evidence is incomplete\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.claimStatus").value("REJECTED"))
+                    .andExpect(jsonPath("$.rejectionReason").value("Supporting evidence is incomplete"));
+
             // 8. Admin reports endpoint
             mockMvc.perform(get("/api/reports/summary").session(adminSession))
                     .andExpect(status().isOk())
@@ -179,6 +200,11 @@ class EndToEndFlowTest {
                 claimDocumentRepository.findByClaimClaimIdOrderByUploadedAtDesc(createdClaimId)
                         .forEach(claimDocumentRepository::delete);
                 claimRepository.deleteById(createdClaimId);
+            }
+            if (rejectedClaimId != null) {
+                claimDocumentRepository.findByClaimClaimIdOrderByUploadedAtDesc(rejectedClaimId)
+                        .forEach(claimDocumentRepository::delete);
+                claimRepository.deleteById(rejectedClaimId);
             }
             if (createdCustomerId != null) {
                 paymentRepository.findByCustomerIdWithDetails(createdCustomerId)
