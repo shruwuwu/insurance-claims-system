@@ -10,6 +10,7 @@ import com.bmsce.insurance.exception.PolicyNotFoundException;
 import com.bmsce.insurance.service.pricing.*;
 import com.bmsce.insurance.util.KeyValue;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -52,5 +53,14 @@ class JavaConceptsTest {
         assertThrows(PolicyNotFoundException.class, () -> { throw new PolicyNotFoundException(99L); });
         assertThrows(InvalidClaimException.class, () -> { throw new InvalidClaimException("Invalid date"); });
         assertThrows(PaymentFailedException.class, () -> { throw new PaymentFailedException("Card declined"); });
+    }
+
+    @Test
+    void testBCryptEncoding() {
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        String adminHash = encoder.encode("Admin@123");
+        String customerHash = encoder.encode("Customer@123");
+        assertTrue(encoder.matches("Admin@123", adminHash));
+        assertTrue(encoder.matches("Customer@123", customerHash));
     }
 }
