@@ -1,0 +1,201 @@
+package com.bmsce.insurance;
+
+import com.bmsce.insurance.repository.*;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class EndToEndFlowTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private InsuranceProductRepository productRepository;
+    @Autowired private InsurancePolicyRepository policyRepository;
+    @Autowired private PaymentRepository paymentRepository;
+    @Autowired private ClaimRepository claimRepository;
+    @Autowired private ClaimDocumentRepository claimDocumentRepository;
+    @Autowired private CustomerRepository customerRepository;
+    @Autowired private UserRepository userRepository;
+
+    @Test
+    void fullInsuranceWorkflowWorksEndToEnd() throws Exception {
+        String uname = "e2e_" + System.currentTimeMillis();
+        Long createdProductId = null;
+        Long createdPolicyId = null;
+        Long createdClaimId = null;
+        Long createdCustomerId = null;
+        Long createdUserId = null;
+
+        try {
+            // 1. Admin logs in and creates a product
+            MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\":\"admin\",\"password\":\"Admin@123\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            MockHttpSession adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
+
+            String productJson = """
+                    {
+                      "productName": "E2E Test Health Plan %s",
+                      "category": "HEALTH",
+                      "description": "Integration test health plan",
+                      "coverageAmount": 250000.00,
+                      "durationMonths": 12
+                    }
+                    """.formatted(uname);
+            MvcResult prodRes = mockMvc.perform(post("/api/products")
+                            .session(adminSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(productJson))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.productName").exists())
+                    .andReturn();
+            createdProductId = objectMapper.readTree(prodRes.getResponse().getContentAsString()).get("productId").asLong();
+
+            // 2. Customer registers and logs in
+            String regJson = """
+                    {
+                      "username": "%s",
+                      "email": "%s@example.com",
+                      "password": "TestUser@123",
+                      "fullName": "E2E Student",
+                      "phone": "9876500000",
+                      "address": "BMSCE Campus, Bengaluru"
+                    }
+                    """.formatted(uname, uname);
+            MvcResult regRes = mockMvc.perform(post("/api/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(regJson))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            JsonNode regNode = objectMapper.readTree(regRes.getResponse().getContentAsString());
+            createdUserId = regNode.get("userId").asLong();
+            createdCustomerId = regNode.get("customerId").asLong();
+
+            MvcResult custLogin = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\":\"" + uname + "\",\"password\":\"TestUser@123\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            MockHttpSession custSession = (MockHttpSession) custLogin.getRequest().getSession(false);
+
+            // 3. Customer requests quotation and purchases policy
+            mockMvc.perform(post("/api/policies/quote")
+                            .session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"productId\":" + createdProductId + ",\"coverageAmount\":250000,\"durationMonths\":12}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.calculatedPremium").value(6750.0));
+
+            MvcResult polRes = mockMvc.perform(post("/api/policies")
+                            .session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"productId\":" + createdProductId + ",\"durationMonths\":12}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.policyStatus").value("PENDING"))
+                    .andReturn();
+            createdPolicyId = objectMapper.readTree(polRes.getResponse().getContentAsString()).get("policyId").asLong();
+
+            // 4. Customer simulates failed payment, then succeeds -> policy becomes ACTIVE
+            mockMvc.perform(post("/api/payments")
+                            .session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"policyId\":" + createdPolicyId + ",\"paymentMethod\":\"CARD\",\"simulateFailure\":true}"))
+                    .andExpect(status().isBadRequest());
+
+            MvcResult payRes = mockMvc.perform(post("/api/payments")
+                            .session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"policyId\":" + createdPolicyId + ",\"paymentMethod\":\"UPI\",\"simulateFailure\":false}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.paymentStatus").value("SUCCESS"))
+                    .andReturn();
+            long paymentId = objectMapper.readTree(payRes.getResponse().getContentAsString()).get("paymentId").asLong();
+
+            mockMvc.perform(get("/api/payments/" + paymentId + "/receipt").session(custSession))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.receiptNumber").exists());
+
+            // 5. Customer submits invalid claim (excess amount), then valid claim
+            String today = LocalDate.now().toString();
+            mockMvc.perform(post("/api/claims")
+                            .session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"policyId\":" + createdPolicyId + ",\"incidentDate\":\"" + today + "\",\"incidentDescription\":\"Over limit\",\"requestedAmount\":999999}"))
+                    .andExpect(status().isBadRequest());
+
+            MvcResult claimRes = mockMvc.perform(post("/api/claims")
+                            .session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"policyId\":" + createdPolicyId + ",\"incidentDate\":\"" + today + "\",\"incidentDescription\":\"Hospital bill\",\"requestedAmount\":25000}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.claimStatus").value("SUBMITTED"))
+                    .andReturn();
+            createdClaimId = objectMapper.readTree(claimRes.getResponse().getContentAsString()).get("claimId").asLong();
+
+            // 6. File upload validation: reject .exe, accept .pdf
+            MockMultipartFile badFile = new MockMultipartFile("file", "malware.exe", "application/octet-stream", "MZ".getBytes());
+            mockMvc.perform(multipart("/api/claims/" + createdClaimId + "/documents").file(badFile).session(custSession))
+                    .andExpect(status().isBadRequest());
+
+            MockMultipartFile goodPdf = new MockMultipartFile("file", "hospital_bill.pdf", "application/pdf", "%PDF-1.4 test".getBytes());
+            mockMvc.perform(multipart("/api/claims/" + createdClaimId + "/documents").file(goodPdf).session(custSession))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.originalFilename").value("hospital_bill.pdf"));
+
+            // 7. Admin approves claim
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/approve")
+                            .session(adminSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"settlementAmount\":22000}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.claimStatus").value("APPROVED"));
+
+            // 8. Admin reports endpoint
+            mockMvc.perform(get("/api/reports/summary").session(adminSession))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalCustomers").isNumber());
+
+        } finally {
+            // Clean up test rows in reverse FK order
+            if (createdClaimId != null) {
+                claimDocumentRepository.findByClaimClaimIdOrderByUploadedAtDesc(createdClaimId)
+                        .forEach(claimDocumentRepository::delete);
+                claimRepository.deleteById(createdClaimId);
+            }
+            if (createdCustomerId != null) {
+                paymentRepository.findByCustomerIdWithDetails(createdCustomerId)
+                        .forEach(paymentRepository::delete);
+            }
+            if (createdPolicyId != null) {
+                policyRepository.deleteById(createdPolicyId);
+            }
+            if (createdProductId != null) {
+                productRepository.deleteById(createdProductId);
+            }
+            if (createdCustomerId != null) {
+                customerRepository.deleteById(createdCustomerId);
+            }
+            if (createdUserId != null) {
+                userRepository.deleteById(createdUserId);
+            }
+        }
+    }
+}
