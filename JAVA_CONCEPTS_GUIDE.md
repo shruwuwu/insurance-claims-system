@@ -2,7 +2,19 @@
 
 This guide describes concepts that are present in the project's Java source. Examples are copied from the named classes. For a short source index, see [JAVA_SYLLABUS_MAPPING.md](JAVA_SYLLABUS_MAPPING.md); for short spoken answers, see [docs/VIVA.md](docs/VIVA.md); the project overview and demo account instructions are in [README.md](README.md).
 
-## 1. Classes and objects
+### Java program structure — Week 1: Structure of a Java Program
+
+The entry point is `src/main/java/com/bmsce/insurance/InsuranceClaimsApplication.java`, class `InsuranceClaimsApplication`. It has a package declaration, imports, an annotated class, and a `main` method that starts Spring Boot:
+
+```java
+public static void main(String[] args) {
+    SpringApplication.run(InsuranceClaimsApplication.class, args);
+}
+```
+
+When this method runs, Spring Boot configures and starts the application. This is the project's Java program entry point; Maven handles compilation before execution.
+
+## 1. Classes and objects — Week 2: Classes and Objects
 
 - **Definition:** A class describes data and actions. An object is one value created from that description.
 - **Why we use it:** It lets the application represent real things such as customers, policies, and payments.
@@ -28,7 +40,7 @@ This guide describes concepts that are present in the project's Java source. Exa
 
 `Customer` is the class definition. A `Customer` created by `new Customer(...)` is one object with its own field values. The application stores many customer objects using the same class definition.
 
-## 2. Constructors, `this`, and `super`
+## 2. Constructors, `this`, and `super` — Week 3: Methods and Constructors
 
 - **Definition:** A constructor initializes a new object. `this` means the current object; `super` refers to the parent class.
 - **Why we use it:** Constructors give objects their starting values. `super` lets a child initialize inherited data, while `this` distinguishes a field from a same-named parameter.
@@ -62,7 +74,7 @@ A constructor has the class name and no return type; it initializes a new object
 
 `this.user = user` selects the current object's `user` field. `super(fullName, phone, address)` calls the parent constructor in `Person`. These uses are both present in the `Customer` parameterized constructor.
 
-## 3. Methods and method overloading
+## 3. Methods and method overloading — Weeks 3 and 4: Methods and Constructors; Method Overloading and Parameter Passing
 
 - **Definition:** A method is a named operation. Overloading means multiple methods in one class share a name but have different parameter lists.
 - **Why we use it:** The calculator can work naturally with a category, product, or policy input.
@@ -86,7 +98,25 @@ A constructor has the class name and no return type; it initializes a new object
 
 Overloading is resolved from different parameter lists, as with `PremiumCalculator.calculatePremium`. Overriding replaces inherited behavior with a same-signature method, as `Customer.displayDetails()` does for `Person.displayDetails()`.
 
-## 4. Inheritance and method overriding
+### Returning objects — Week 5: Returning Objects
+
+`PremiumCalculator.generateQuotation` builds and returns a new `PolicyQuotation`, which is used as the quote response:
+
+```java
+return new PolicyQuotation(
+        product.getProductId(),
+        product.getProductName(),
+        product.getCategory(),
+        coverage,
+        months,
+        premium,
+        plan.getFormulaDescription()
+);
+```
+
+The caller receives the quotation object with the product, coverage, duration, calculated premium, and formula description.
+
+## 4. Inheritance and method overriding — Week 6: Inheritance and Method Overriding
 
 - **Definition:** Inheritance lets a child class reuse fields and methods from a parent. Overriding lets the child provide a version of an inherited method.
 - **Why we use it:** Customers and employees share name, phone, address, and a general details method, but can format their descriptions differently.
@@ -109,7 +139,7 @@ Overloading is resolved from different parameter lists, as with `PremiumCalculat
 
 Inheritance describes the parent-child relationship (`Customer extends Person`). Polymorphism describes using a parent type while the actual object supplies a child implementation; it is demonstrated by the pricing plans in the next section.
 
-## 5. Runtime polymorphism and dynamic method dispatch
+## 5. Runtime polymorphism and dynamic method dispatch — Week 7: Dynamic Method Dispatch
 
 - **Definition:** Runtime polymorphism means Java chooses an overridden method based on the object's actual class while the program runs.
 - **Why we use it:** Each insurance category can calculate premiums according to its own plan implementation.
@@ -127,26 +157,35 @@ Inheritance describes the parent-child relationship (`Customer extends Person`).
 
 Compile-time polymorphism in this guide refers to method overloading, where the compiler selects a signature. Runtime polymorphism refers to overriding, where the actual object type selects the implementation.
 
-## 6. Interfaces and abstract classes
+## 6. Interfaces and abstract classes — Week 9: Interfaces and Abstract Classes
 
 - **Definition:** An interface declares operations a class agrees to provide. An abstract class can also provide shared fields or implemented methods while leaving some behavior to subclasses.
 - **Why we use it:** `PaymentService` defines payment operations separately from their implementation. `AbstractInsurancePlan` shares common pricing logic among category plans.
 - **Where it is used:** `service/PaymentService.java`, `service/PaymentServiceImpl.java`, and `service/pricing/AbstractInsurancePlan.java`.
 - **How it works:** `PaymentServiceImpl` implements the payment interface. Category plan classes extend `AbstractInsurancePlan` and override its abstract category methods and premium calculation.
-- **Code example:**
+- **Code examples:** `PaymentService` declares this real payment operation:
 
   ```java
-  public class PaymentServiceImpl implements PaymentService {
+  PaymentDto.PaymentResponse processPayment(String username, PaymentDto.PaymentRequest request, boolean isAdmin);
+  ```
+
+  `AbstractInsurancePlan` declares `getCategory` as abstract, and `HealthInsurancePlan` overrides it:
+
+  ```java
+  public abstract ProductCategory getCategory();
   ```
 
   ```java
-  public abstract class AbstractInsurancePlan {
+  @Override
+  public ProductCategory getCategory() {
+      return ProductCategory.HEALTH;
+  }
   ```
 
-- **Expected behaviour:** Application code can depend on the payment operations contract, while each concrete insurance plan supplies category-specific pricing.
+- **Expected behaviour:** The payment interface requires an implementation to provide payment operations. Each insurance plan supplies its own category; the health plan returns `HEALTH`.
 - **Viva explanation:** “An interface describes operations a class must implement. An abstract class can hold shared code and state for related subclasses.”
 
-## 7. Exception handling and custom exceptions
+## 7. Exception handling and custom exceptions — Weeks 10 and 11: Exception Handling; Custom Exceptions
 
 - **Definition:** Exceptions represent problems during execution. `try`, `catch`, and `finally` handle or clean up around them. A custom exception is a project-defined exception type.
 - **Why we use it:** Payment failures, invalid claims, and missing policies need clear business errors; completion notification should happen even when payment processing fails.
@@ -172,7 +211,7 @@ Compile-time polymorphism in this guide refers to method overloading, where the 
 
 `throw` raises an exception at a particular point, as in `throw new PaymentFailedException(...)`. `throws` appears in a method declaration to say an exception may leave that method, as in `processPayment(...) throws PaymentFailedException`. This custom exception extends `RuntimeException`, so Java does not require callers to catch it.
 
-## 8. Collections Framework
+## 8. Collections Framework — Week 14: Collections Framework
 
 - **Definition:** Collections store groups of values. Different collection classes suit different access and ordering needs.
 - **Why we use it:** The app stores policy result lists, unique and sorted policy numbers, claim timelines, and recent notifications.
@@ -191,9 +230,9 @@ Compile-time polymorphism in this guide refers to method overloading, where the 
 
 ### `ArrayList` vs `LinkedList`
 
-The project uses `ArrayList` for policy results and `LinkedList` for a claim status timeline. Both implement `List`. The code uses `addFirst` on the `LinkedList` to build the timeline in chronological order; it does not make a project-specific claim that one is always faster.
+The project uses `ArrayList` for policy results and `LinkedList` for a claim status timeline. Both implement `List`. `ClaimService.toDto` gets audit rows ordered newest first with `findByEntityTypeAndEntityIdOrderByCreatedAtDesc(...)`. It iterates in that order and calls `timeline.addFirst(...)` for each row, reversing the iteration order so the returned timeline runs oldest to newest. If there are no audit rows, it adds one entry for the current status. This describes the actual order; the code does not make a project-specific claim that either list is always faster.
 
-## 9. Generics, wrapper classes, and autoboxing
+## 9. Generics, wrapper classes, and autoboxing — Week 13: Generics and Auto-boxing
 
 - **Definition:** Generics let a class or collection work with stated types. Wrapper classes such as `Integer` and `Double` represent primitive numbers as objects. Autoboxing converts a primitive value to its wrapper automatically; unboxing does the reverse.
 - **Why we use it:** Typed key-value pairs can represent policy premiums and category counts while keeping the value type clear.
@@ -209,7 +248,7 @@ The project uses `ArrayList` for policy results and `LinkedList` for a claim sta
 - **Expected behaviour:** Each pair keeps a policy number as `String` and its premium as `Double`.
 - **Viva explanation:** “Generics make the key and value types explicit. `Double` is a wrapper for `double`, and Java boxes the primitive when assigning it to the wrapper variable.”
 
-## 10. Packages and access modifiers
+## 10. Packages and access modifiers — Week 8: Packages and Access Protection
 
 - **Definition:** Packages group related classes. Access modifiers control which code can use a class member.
 - **Why we use it:** The project separates entities, services, controllers, repositories, and other code; visibility keeps internal fields from being directly changed by unrelated classes.
@@ -232,6 +271,7 @@ The project uses `ArrayList` for policy results and `LinkedList` for a claim sta
 
 The requested concepts above are present in source, so no additional syllabus concept is needed to describe the current implementation. These topics are not shown as separate project demonstrations:
 
+- Week 12, multithreading and thread control: not demonstrated. `NotificationQueueService` uses synchronized methods to protect the shared queue, but the project has no explicit thread creation or coordination example.
 - `LinkedHashSet` or `TreeMap`: the code uses `HashSet`, `TreeSet`, lists, and maps, but no `LinkedHashSet` or `TreeMap`.
 - A `finally` block for file or database resource closing: payment uses `finally` for a notification, while file streams use Java's managed APIs rather than an explicit `finally` example.
 - A checked custom exception: the custom business exceptions in this project extend `RuntimeException`.
