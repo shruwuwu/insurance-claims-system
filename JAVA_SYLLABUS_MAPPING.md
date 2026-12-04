@@ -1,20 +1,33 @@
-# Java syllabus mapping
+# Java Concepts: Syllabus Mapping
 
-Mappings below refer to the checked-in Java implementation. Example outputs are the actual kinds of values returned or recorded by those methods; IDs and dates depend on the local database.
+This is a concise index of Java concepts verified against the current source code. It maps concepts to real classes and their role in the application; it does not claim coverage of particular course weeks. See [JAVA_CONCEPTS_GUIDE.md](JAVA_CONCEPTS_GUIDE.md) for definitions, copied code examples, behaviour, and viva explanations. See [README.md](README.md) for the project overview and setup.
 
-| Week/topic | Source file | Use in this application | Explanation and example output |
-|---|---|---|---|
-| 1 — Java program structure | `InsuranceClaimsApplication.java` | Application startup | Package/imports, class, `main`, and `SpringApplication.run`. Starting it prints the Spring Boot startup banner and binds the web server. Maven compiles the source before execution. |
-| 2 — Classes and objects | `entity/Customer.java`, `entity/InsurancePolicy.java`, `entity/Claim.java` | Persisted customer, policy, and claim records | Each class models an object with fields and behavior; JPA maps objects to rows. Example: a policy object contains a policy number, dates, premium, and status. |
-| 3 — Methods and constructors | `entity/Customer.java`, `entity/InsurancePolicy.java`, `entity/Employee.java` | Construct and present domain details | Constructors initialize fields; `this` refers to the current instance. `displayDetails()` returns a readable description such as a customer or policy summary. |
-| 4 — Overloading and parameter passing | `service/pricing/PremiumCalculator.java` | Quote and policy premium calculation | The overloaded `calculatePremium` methods accept category values, product objects, or policy objects. Java passes object references by value; the called method can use the referenced object. Example: returns a `BigDecimal` premium. |
-| 5 — Returning objects | `service/pricing/PremiumCalculator.java`, `dto/PolicyQuotation.java` | `/api/policies/quote` response | `generateQuotation` creates and returns a new `PolicyQuotation`. Example output includes product name, coverage, duration, premium, and formula summary. |
-| 6 — Inheritance and overriding | `entity/Person.java`, `entity/Customer.java`, `entity/Employee.java` | Customer and employee details | `Customer` and `Employee` extend `Person` and override `displayDetails()`. A customer detail string and claims-officer detail string demonstrate different output. |
-| 7 — Dynamic dispatch | `service/pricing/AbstractInsurancePlan.java`, `HealthInsurancePlan.java`, `MotorInsurancePlan.java`, `LifeInsurancePlan.java`, `TravelInsurancePlan.java`, `PremiumCalculator.java` | Category-specific premiums | The calculator holds a superclass/interface-compatible plan and invokes its overridden method. Runtime type selects the category formula. Example: same coverage and term can produce different premiums across categories. |
-| 9 — Interfaces and abstract classes | `service/PaymentService.java`, `service/PaymentServiceImpl.java`, `service/pricing/AbstractInsurancePlan.java` | Payment processing and premium rules | `PaymentServiceImpl` implements the payment contract; category plans extend the abstract plan. Example: `processPayment` returns a payment response with `SUCCESS` or `FAILED`. |
-| 10 — Exception handling | `service/PaymentServiceImpl.java`, `service/ClaimService.java` | Failure handling in transaction workflows | `PaymentServiceImpl` uses `try`, multiple `catch` blocks, and `finally` to record a completion notification. Example: simulated failure is recorded with a failed status. |
-| 11 — Custom exceptions | `exception/PolicyNotFoundException.java`, `InvalidClaimException.java`, `PaymentFailedException.java` | Invalid policy, claim, and payment cases | Domain-specific exceptions communicate business errors and are mapped by `GlobalExceptionHandler`. Example: invalid claim details return an API error message instead of a server stack trace. |
-| 13 — Generics and auto-boxing | `util/KeyValue.java`, `service/PolicyService.java`, `controller/ReportController.java` | Generic policy/report summaries | `KeyValue<T,U>` stores typed pairs such as policy number and `Double` premium, or category and `Integer` count. Primitive numeric values are automatically boxed when stored. |
-| 14 — Collections | `service/PolicyService.java`, `service/ClaimService.java`, `service/NotificationQueueService.java` | Results, timelines, identifiers, and notifications | Uses `ArrayList` for policy results, `LinkedList` for claim history, `HashSet` for unique numbers, `TreeSet` for sorted numbers, and `ArrayDeque` for recent notifications. Example outputs are sorted policy numbers and recent notification messages. |
+| Java concept | Source file and class | How the project uses it |
+|---|---|---|
+| Classes and objects | `entity/Customer.java`, `entity/InsurancePolicy.java`, `service/CustomerService.java` — `Customer`, `InsurancePolicy`, `CustomerService` | Entities model customer and policy data; services create and operate on entity objects. |
+| Constructors, `this`, and `super` | `entity/Person.java` — `Person`; `entity/Customer.java` — `Customer`; `entity/Employee.java` — `Employee` | Explicit no-argument and parameterized constructors initialize entity and staff objects. `Customer` uses `this` for fields and `super(...)` for inherited person values. |
+| Methods | `entity/Customer.java` — `updateContactDetails`; `service/CustomerService.java` — `updateMyProfile` | Customer methods update contact data and are called by the profile workflow. |
+| Method overloading | `service/pricing/PremiumCalculator.java` — `calculatePremium` | Three overloads accept a category plus values, an `InsuranceProduct`, or an `InsurancePolicy`. |
+| Inheritance | `entity/Person.java`, `entity/Customer.java`, `entity/Employee.java` | `Customer` and `Employee` extend the shared `Person` base class. |
+| Method overriding | `entity/Customer.java` — `displayDetails`; `entity/Employee.java` — `displayDetails` | Each subclass returns a type-specific summary using the inherited method signature. |
+| Runtime polymorphism / dynamic dispatch | `service/pricing/PremiumCalculator.java` — `resolvePlan`, `calculatePremium`; `service/pricing/HealthInsurancePlan.java`, `LifeInsurancePlan.java`, `MotorInsurancePlan.java`, `TravelInsurancePlan.java` | A category plan is returned and referenced as `AbstractInsurancePlan`; Java invokes the concrete plan's overridden premium method. |
+| Interfaces | `service/PaymentService.java` — `PaymentService`; `service/PaymentServiceImpl.java` — `PaymentServiceImpl` | The payment interface defines operations implemented by the service class. Spring injects the service for payment workflows. |
+| Abstract classes | `service/pricing/AbstractInsurancePlan.java` — `AbstractInsurancePlan` | Shared premium logic is extended by category-specific plan classes. |
+| Exception handling | `service/PaymentServiceImpl.java` — `processPayment`; `exception/GlobalExceptionHandler.java` — `GlobalExceptionHandler` | `try`, `catch`, and `finally` handle payment outcomes; the global handler returns structured API errors. |
+| Custom exceptions, `throw`, and `throws` | `exception/PaymentFailedException.java`, `exception/InvalidClaimException.java`, `exception/PolicyNotFoundException.java`; `service/PaymentServiceImpl.java`; `service/ClaimService.java` | Business-specific exceptions represent failed payments, invalid claims, and missing policies. Methods throw them and declare them where shown in source. These exceptions extend `RuntimeException`. |
+| Collections Framework | `service/PolicyService.java` — `getPolicies`, `getPolicyCollectionsSummary`; `service/ClaimService.java` — `toDto`; `service/NotificationQueueService.java` — notification queue | Uses `ArrayList`, `HashSet`, `TreeSet`, `LinkedList`, and `ArrayDeque` for policy results, unique/sorted numbers, timelines, and recent notifications. |
+| Generics | `util/KeyValue.java` — `KeyValue<T, U>`; `service/PolicyService.java`; `controller/ReportController.java` | Typed key-value entries hold policy premiums and category counts. |
+| Wrapper classes and autoboxing | `service/PolicyService.java` — `getPolicyCollectionsSummary`; `controller/ReportController.java` — `getAdminReports` | The policy summary assigns a primitive `double` to `Double`; report counters use `Integer` values in generic collections. |
+| Packages and access modifiers | `com.bmsce.insurance.entity`, `.service`, `.controller`, `.repository`; e.g. `entity/Person.java`, `service/CustomerService.java` | Packages group the application layers; `private`, `protected`, and `public` members control access. |
 
-Weeks 8 and 12 were intentionally not added as standalone demonstrations, consistent with the project specification.
+### Concepts not presented as separate project demonstrations
+
+- The project does not use `LinkedHashSet` or `TreeMap`; it uses other collection types listed above.
+- There is no checked custom exception example: the project-specific exceptions extend `RuntimeException`.
+- The payment `finally` block records a completion notification; it is not used to demonstrate closing file or database resources.
+
+## Related project documents
+
+- [Project overview and setup](README.md)
+- [Beginner Java concepts guide](JAVA_CONCEPTS_GUIDE.md)
+- [Viva questions](docs/VIVA.md)

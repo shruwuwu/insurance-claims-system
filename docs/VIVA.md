@@ -1,5 +1,7 @@
 # Java viva questions and short answers
 
+For project-backed Java concept definitions and code examples, see [JAVA_CONCEPTS_GUIDE.md](../JAVA_CONCEPTS_GUIDE.md) and the [syllabus mapping](../JAVA_SYLLABUS_MAPPING.md). Project setup and workflows are in [README.md](../README.md).
+
 1. **What does Spring Boot do here?** It starts the application and configures the embedded web server and Spring components.
 2. **What is a JPA entity?** A Java class mapped to a database table, such as `InsurancePolicy`.
 3. **Why use a repository?** It gives the service database operations without writing repetitive SQL.
