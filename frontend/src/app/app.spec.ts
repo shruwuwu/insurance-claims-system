@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
 import { NEVER } from 'rxjs';
 import { App } from './app';
 import { AuthService } from './app';
@@ -10,7 +11,7 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { user: null, restore: () => NEVER } },
+        { provide: AuthService, useValue: { user: signal(null), restore: () => NEVER } },
       ],
     })
       .compileComponents();
@@ -27,5 +28,6 @@ describe('App', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('router-outlet')).toBeTruthy();
+    expect(compiled.querySelector('.shell')).toBeTruthy();
   });
 });

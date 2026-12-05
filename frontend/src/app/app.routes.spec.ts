@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -21,7 +22,7 @@ describe('Angular routes and guards', () => {
   beforeEach(() => TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),
-      { provide: AuthService, useValue: { user: customer, restore: () => of(customer) } },
+      { provide: AuthService, useValue: { user: signal(customer), restore: () => of(customer) } },
     ],
   }));
 
@@ -58,7 +59,9 @@ describe('session restoration failure handling', () => {
     const auth = TestBed.inject(AuthService);
     const http = TestBed.inject(HttpTestingController);
     const restored = firstValueFrom(auth.restore());
-    http.expectOne(`${environment.apiUrl}/auth/me`).flush({}, { status: 401, statusText: 'Unauthorized' });
+    const request = http.expectOne(`${environment.apiUrl}/auth/me`);
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({}, { status: 401, statusText: 'Unauthorized' });
     await expect(restored).resolves.toBeNull();
     http.verify();
   });
