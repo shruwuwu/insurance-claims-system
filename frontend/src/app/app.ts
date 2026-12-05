@@ -1,12 +1,40 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, Injectable, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { environment } from '../environments/environment';
 
-@Component({
-  imports: [RouterOutlet],
-  selector: 'app-root',
-  styleUrl: './app.css',
-  templateUrl: './app.html',
-})
-export class App {
-  protected readonly title = signal('frontend');
+export interface Session { authenticated: boolean; userId: number; customerId?: number; username: string; fullName: string; role: 'ADMIN'|'CUSTOMER'; }
+@Injectable({providedIn:'root'}) export class AuthService {
+ private http=inject(HttpClient); user:Session|null=null;
+ restore(){return this.http.get<Session>(`${environment.apiUrl}/auth/me`,{withCredentials:true});}
+ login(data:unknown){return this.http.post<Session>(`${environment.apiUrl}/auth/login`,data,{withCredentials:true});}
+ register(data:unknown){return this.http.post<Session>(`${environment.apiUrl}/auth/register`,data,{withCredentials:true});}
+ logout(){return this.http.post(`${environment.apiUrl}/auth/logout`,{}, {withCredentials:true});}
 }
+@Injectable({providedIn:'root'}) export class ApiService {
+ http=inject(HttpClient); get<T>(p:string){return this.http.get<T>(environment.apiUrl+p,{withCredentials:true});}
+ post<T>(p:string,b:unknown){return this.http.post<T>(environment.apiUrl+p,b,{withCredentials:true});}
+ put<T>(p:string,b:unknown={}){return this.http.put<T>(environment.apiUrl+p,b,{withCredentials:true});}
+ delete<T>(p:string){return this.http.delete<T>(environment.apiUrl+p,{withCredentials:true});}
+}
+@Injectable({providedIn:'root'}) export class CustomerService extends ApiService {}
+@Injectable({providedIn:'root'}) export class ProductService extends ApiService {}
+@Injectable({providedIn:'root'}) export class PolicyService extends ApiService {}
+@Injectable({providedIn:'root'}) export class PaymentService extends ApiService {}
+@Injectable({providedIn:'root'}) export class ClaimService extends ApiService {}
+@Injectable({providedIn:'root'}) export class SecurityService extends ApiService {}
+
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,RouterOutlet,RouterLink],styleUrl:'./app.css',template:`
+@if (auth.user; as user) { <div class="shell"><aside><a class="brand" routerLink="/">SurePath</a><small>{{user.role}}</small>
+@for(item of links; track item.path){ @if(!item.role||item.role===user.role){<a [routerLink]="item.path">{{item.label}}</a>} }
+<button (click)="logout()">Sign out</button></aside><section class="main"><header>Insurance Policy &amp; Claims <span>{{user.fullName||user.username}}</span></header><router-outlet/></section></div> } @else { <router-outlet/> }`})
+export class App { auth=inject(AuthService); links=[{label:'Dashboard',path:'/customer/dashboard',role:'CUSTOMER'},{label:'Products',path:'/products'},{label:'Policies',path:'/customer/policies',role:'CUSTOMER'},{label:'Payments',path:'/customer/payments',role:'CUSTOMER'},{label:'Claims',path:'/customer/claims',role:'CUSTOMER'},{label:'Profile',path:'/customer/profile',role:'CUSTOMER'},{label:'Admin dashboard',path:'/admin/dashboard',role:'ADMIN'},{label:'Customers',path:'/admin/customers',role:'ADMIN'},{label:'Products',path:'/admin/products',role:'ADMIN'},{label:'Policies',path:'/admin/policies',role:'ADMIN'},{label:'Claims',path:'/admin/claims',role:'ADMIN'},{label:'Payments',path:'/admin/payments',role:'ADMIN'},{label:'Security',path:'/admin/security',role:'ADMIN'}]; constructor(){this.auth.restore().subscribe({next:u=>this.auth.user=u,error:()=>this.auth.user=null});} logout(){this.auth.logout().subscribe(()=>{this.auth.user=null;location.href='/login';});} }
+
+@Component({standalone:true,imports:[CommonModule,ReactiveFormsModule,RouterLink],template:`<main class="auth-card"><h1>{{register?'Create account':'Welcome back'}}</h1><p>Insurance Policy &amp; Claims Management</p><form [formGroup]="form" (ngSubmit)="submit()">@for(f of fields;track f.name){<label>{{f.label}}<input [type]="f.type||'text'" [formControlName]="f.name">@if(form.controls[f.name].touched&&form.controls[f.name].invalid){<small class="invalid">{{f.error}}</small>}</label>}<button [disabled]="busy">{{busy?'Please wait…':register?'Register':'Sign in'}}</button>@if(error){<p class="error">{{error}}</p>}</form><a [routerLink]="register?'/login':'/register'">{{register?'Already registered? Sign in':'Create an account'}}</a><p><a routerLink="/products">Browse products</a></p></main>`})
+export class AuthPage { private fb=inject(FormBuilder);private service=inject(AuthService);private router=inject(Router);register=location.pathname==='/register';busy=false;error='';fields=this.register?[{name:'username',label:'Username',error:'Enter at least 3 characters.'},{name:'email',label:'Email',error:'Enter a valid email.'},{name:'password',label:'Password',type:'password',error:'Use 6+ characters with a number.'},{name:'fullName',label:'Full name',error:'Required.'},{name:'phone',label:'Phone',error:'Enter a valid phone number.'},{name:'address',label:'Address',error:'Required.'}]:[{name:'username',label:'Username',error:'Username is required.'},{name:'password',label:'Password',type:'password',error:'Password is required.'}];form=this.fb.group(Object.fromEntries(this.fields.map(f=>[f.name,['',f.name==='email'?[Validators.required,Validators.email]:f.name==='password'&&this.register?[Validators.required,Validators.minLength(6),Validators.pattern('^(?=.*[A-Za-z])(?=.*\\d).+$')]:[Validators.required]]])));submit(){this.form.markAllAsTouched();if(this.form.invalid)return;this.busy=true;(this.register?this.service.register(this.form.value):this.service.login(this.form.value)).subscribe({next:u=>{this.service.user=u;this.router.navigateByUrl(u.role==='ADMIN'?'/admin/dashboard':'/customer/dashboard');},error:e=>{this.error=e.error?.message||'Please check the fields and try again.';this.busy=false;}});} }
+
+@Component({standalone:true,imports:[CommonModule,ReactiveFormsModule],template:`<main class="content"><h1>{{title}}</h1>@if(loading){<p>Loading…</p>}@if(error){<p class="error">{{error}}</p>}@if(message){<p>{{message}}</p>}@if(form){<form [formGroup]="form" (ngSubmit)="save()">@for(field of fields;track field){<label>{{field}}<input [formControlName]="field">@if(form.get(field)?.touched&&form.get(field)?.invalid){<small class="invalid">{{field}} is required.</small>}</label>}<button>Save</button></form>}@for(row of rows;track $index){<article><pre>{{row|json}}</pre></article>}@if(!loading&&!rows.length&&!form){<p>No records found.</p>}</main>`})
+export class DataPage {private api=inject(ApiService);title=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop()||'Dashboard').replace(/-/g,' ');loading=true;error='';message='';rows:any[]=[];fields:string[]=[];form:any=null;path=location.pathname;constructor(private fb:FormBuilder){this.load();}load(){const path=this.path;if(path.endsWith('/new')){this.fields=['policyId','incidentDate','incidentDescription','requestedAmount'];this.form=this.fb.group({policyId:['',Validators.required],incidentDate:['',Validators.required],incidentDescription:['',Validators.required],requestedAmount:['',[Validators.required,Validators.min(100)]]});this.loading=false;return;}let ep=path.includes('products')?'/products':path.includes('policies')?'/policies':path.includes('payments')?'/payments':path.includes('claims')?'/claims':path.includes('customers')?'/customers':path.includes('security')?'/security/dashboard':path.includes('dashboard')?(path.includes('admin')?'/reports/summary':'/dashboard/customer'):path.includes('profile')?'/customers/me':'';if(path.includes('/policies/')||path.includes('/claims/'))ep+='/'+path.split('/').pop();this.api.get<any>(ep).subscribe({next:d=>{this.rows=Array.isArray(d)?d:[d];this.loading=false;if(path.endsWith('/profile')&&d){this.fields=['fullName','phone','address','email'];this.form=this.fb.group(Object.fromEntries(this.fields.map(f=>[f,[d[f]||'',Validators.required]])));}},error:e=>{this.error=e.error?.message||'Could not load data from the API.';this.loading=false;}});}save(){if(this.form.invalid){this.form.markAllAsTouched();return;}let claim=this.path.endsWith('/new');this.api[claim?'post':'put'](claim?'/claims':'/customers/me',this.form.value).subscribe({next:()=>{this.message='Saved successfully.';this.load();},error:e=>this.error=e.error?.message||'Save failed.'});}}
+@Component({standalone:true,template:`<main class="content"><h1>Page not found</h1><a href="/products">Browse products</a></main>`}) export class NotFound {}
