@@ -1,89 +1,158 @@
 # Insurance Policy and Claims Management System
 
-Semester III project using Java 21, Spring Boot, MySQL, and a separate Angular 22 client. The legacy Spring static frontend remains in `src/main/resources/static`; the Angular client is in `frontend/`.
-
 ## 1. Project Overview
 
-Customers can register, browse products, and use customer policy, payment, profile, and claim API screens. Admin routes read database-backed reports and management records and expose initial review controls. Some screens are still generic API data views; the full rubric workflows are not complete (see the verification mapping).
+BMSCE Insurance is a student full-stack application for browsing insurance products, buying and managing policies, recording simulated premium payments, submitting claims and reviewing claims as an administrator. The Angular app is the active interface. The original plain HTML/JavaScript pages in `src/main/resources/static` remain in the repository as the behavior reference.
 
 ## 2. Technology Stack
 
-- Java 21, Spring Boot 3.4, Spring MVC, Spring Data JPA, Spring Security, Jakarta Bean Validation
+- Java 21, Spring Boot 3, Spring MVC, Spring Security, Bean Validation and Spring Data JPA
 - MySQL 8
-- Angular 22, TypeScript, Angular Router, HttpClient, Reactive Forms, Bootstrap 5
-- Maven and npm
+- Angular 22, TypeScript, Angular Router, HttpClient, Reactive Forms and Bootstrap 5
+- Maven for backend build/tests; npm for the Angular client
 
 ## 3. System Architecture
 
-Angular runs on port 4200 and calls Spring Boot at port 8080. Spring Security authenticates users with an HTTP session cookie. REST controllers validate request DTOs, services enforce business rules, repositories persist entities to MySQL. The Spring-served static client is retained as a legacy interface.
+Angular runs on port 4200 and calls Spring Boot REST endpoints on port 8080. Spring services apply business rules and persist entities through repositories to MySQL. Authentication uses a server-side HTTP session cookie. The test profile initializes a separate `insurance_test` database from the SQL scripts.
 
 ## 4. Database Design
 
-See [`database/schema.sql`](database/schema.sql), [`database/sample-data.sql`](database/sample-data.sql), and [`docs/DATABASE.md`](docs/DATABASE.md). The schema covers users, customers, products, policies, payments, claims, claim documents, security events, login attempts, and audit logs.
+`database/schema.sql` defines the ten entities and their foreign keys: users, customers, insurance products, policies, payments, claims, claim documents, security events, login attempts and audit logs. `database/sample-data.sql` inserts five demo customers, one administrator, four products and related example records. The schema script drops tables in dependency-safe order before recreating them; use it only when you intend to reset the selected database.
 
-## 5. Entity and CRUD Mapping
+## 5. Entity CRUD Mapping
 
-| Entity | Create | Read | Update | Delete/Deactivate | API endpoint and current Angular coverage |
+| Entity | Create | Read | Update | Delete/Deactivate | API Endpoint |
 |---|---|---|---|---|---|
-| User | Registration; admin customer creation | `/api/auth/me`; customer/security views | Account unlock; no general edit | Customer deactivation disables account | Auth service and login/register UI; no user CRUD screen |
-| Customer | Admin create or registration | List, detail, own profile | Admin or own profile | Admin deactivate; no hard delete | `/api/customers`; admin list/deactivate and customer profile view (admin create/edit form incomplete) |
-| InsuranceProduct | Admin create | Public catalog and detail | Admin edit/status | Delete unused or deactivate in use | `/api/products`; Angular catalog read and purchase link; admin create/edit UI incomplete |
-| Policy | Customer purchase | Own/admin list and detail | Renew, cancel, approve, reject status changes | Cancel; no hard delete | `/api/policies`; Angular purchase/list/renew/cancel; admin review controls present |
-| Payment | Simulated payment | Customer history/admin ledger/receipt | Immutable | Append-only; no delete | `/api/payments`; Angular pay and list; receipt detail display incomplete |
-| Claim | Submit claim on own active policy | Own/admin list/detail | Review, approve, reject, settle | Retained; no hard delete | `/api/claims`; Angular submit/list; admin controls present, timeline detail UI incomplete |
-| ClaimDocument | Upload to claim | Metadata and authorized download | No edit | No delete endpoint; retained with claim | `/api/claims/{id}/documents`; upload UI not implemented |
-| SecurityEvent | Security service | Admin security dashboard | Mark investigated | Append-only; no delete | `/api/security/dashboard`; dashboard read; investigate UI incomplete |
-| LoginAttempt | Auth service | Security dashboard | Immutable | Append-only; no delete | `/api/security/dashboard`; display only through dashboard data |
-| AuditLog | Services record changes | Security dashboard/claim timeline | Immutable | Append-only; no delete | `/api/security/dashboard`; display only through dashboard data |
+| User | Register account or create customer account | Current session identity | Email/profile fields through customer profile | Deactivate/reactivate linked account through customer administration | `/api/auth/register`, `/api/auth/me`, `/api/customers/**` |
+| Customer | Admin Add customer; customer registration creates profile | Admin list/detail; own profile | Admin edit; customer edits own profile | `DELETE /api/customers/{id}` deactivates; `PUT /api/customers/{id}/activate` reactivates | `/api/customers`, `/api/customers/{id}`, `/api/customers/me`, `/api/customers/{id}/activate` |
+| InsuranceProduct | Admin Add product | Public product list/detail; admin list | `PUT /api/products/{id}` | `DELETE /api/products/{id}` deletes only when no policy refers to it; otherwise it marks the product inactive. Status can also be changed through `PUT /api/products/{id}/status` | `/api/products`, `/api/products/{id}`, `/api/products/{id}/status` |
+| Policy | Customer purchase | Customer/admin list and detail | Renew, cancel, approve or reject through status transitions | No hard delete; cancel or reject preserves policy history | `/api/policies`, `/api/policies/{id}`, `/api/policies/{id}/renew`, `/api/policies/{id}/cancel`, `/api/policies/{id}/approve`, `/api/policies/{id}/reject` |
+| Payment | Customer premium payment (simulated) | Customer/admin history and receipt | Append-only; no edit endpoint | Append-only; no delete endpoint | `/api/payments`, `/api/payments/{id}/receipt` |
+| Claim | Customer submits claim | Customer/admin list and detail, including timeline and documents | Review, approve, reject and settle through status transitions | No hard delete; claim history is retained | `/api/claims`, `/api/claims/{id}`, `/api/claims/{id}/review`, `/api/claims/{id}/approve`, `/api/claims/{id}/reject`, `/api/claims/{id}/settle` |
+| ClaimDocument | Upload to a claim | Included with claim detail; download file | Immutable uploaded file | No edit/delete endpoint; retain evidence with claim history | `POST /api/claims/{id}/documents`, `GET /api/claims/{id}/documents/{docId}` |
+| SecurityEvent | Generated by security checks and suspicious actions | Admin security dashboard | Admin marks an event investigated | Append-only record; no delete endpoint | `GET /api/security/dashboard`, `PUT /api/security/events/{eventId}/investigate` |
+| LoginAttempt | Recorded for successful and failed login attempts | Admin security dashboard | Append-only record; no update endpoint | Append-only record; no delete endpoint | `POST /api/auth/login` records attempts; `GET /api/security/dashboard` reads them |
+| AuditLog | Created by account and business workflow changes | Admin security dashboard and claim history | Append-only record; no update endpoint | Append-only record; no delete endpoint | Business endpoints create records; `GET /api/security/dashboard` reads them |
+
+Payments are append-only because they record a transaction outcome. Security events and login attempts preserve investigation history, and audit logs preserve who changed business state. Claim documents are retained as evidence. The UI and API use status changes where removing a business record could break its history or relationships.
 
 ## 6. Form Validation
 
-The Angular login/register and basic customer/claim forms use Reactive Forms and field-level required checks; registration also checks email and password strength. Backend DTOs use Jakarta Bean Validation, and service rules enforce policy ownership, coverage period, claim coverage, and file constraints. Coverage-specific client checks, upload controls, and full field-level backend error mapping remain incomplete.
+Angular Reactive Forms show field-level errors for the login, registration, customer profile, product, purchase, payment, claim and claim-review forms. The backend also validates request DTOs with Bean Validation. Business rules additionally check quoted coverage and premiums, policy ownership/status, claim amount against coverage, settlement against both requested amount and coverage, incident dates against policy coverage and today, and uploaded file type and 5 MB maximum size. Invalid requests are tested through MockMvc.
 
 ## 7. Angular and Spring Boot Integration
 
-Angular uses `environment.apiUrl` and credentialed HttpClient requests. `AuthService`, `CustomerService`, `ProductService`, `PolicyService`, `PaymentService`, `ClaimService`, and `SecurityService` are provided in `frontend/src/app/app.ts`. Data is requested from REST APIs; the UI does not supply sample record arrays. CORS allows `http://localhost:4200` with credentials. CSRF is disabled in the existing API because authentication is cookie-backed session state and the project currently has no CSRF token exchange; same-site local development is assumed. For deployment beyond localhost, add a CSRF token flow.
+The API base URL is set in `frontend/src/environments/environment.ts`. The Angular services use HttpClient; authenticated calls include credentials so the browser sends the session cookie. `SecurityConfig` allows CORS from `http://localhost:4200` with credentials.
+
+CSRF is disabled for this local demo because the Angular client uses a session cookie but does not implement a CSRF-token endpoint/header exchange. This is a deliberate local-development simplification, not a production deployment setting. A public deployment should enable CSRF protection and use an appropriate token flow.
 
 ## 8. Routing Implementation
 
-Angular routes include `/login`, `/register`, `/products`, `/customer/dashboard`, `/customer/profile`, `/customer/policies`, `/customer/policies/:id`, `/customer/payments`, `/customer/claims`, `/customer/claims/:id`, `/customer/claims/new`, `/admin/dashboard`, `/admin/customers`, `/admin/products`, `/admin/policies`, `/admin/claims`, `/admin/security`, and `/admin/payments`. Auth and role guards restore session state through `/api/auth/me`; unknown paths use a not-found component. Browser refresh keeps the server session cookie, but no browser-driven route test was run.
+Public routes: `/login`, `/register`, `/products`.
+
+Customer routes (authentication and CUSTOMER role guard): `/customer/dashboard`, `/customer/profile`, `/customer/policies`, `/customer/policies/:id`, `/customer/purchase`, `/customer/purchase/:productId`, `/customer/payments`, `/customer/claims`, `/customer/claims/new`, `/customer/claims/:id`.
+
+Administrator routes (authentication and ADMIN role guard): `/admin/dashboard`, `/admin/customers`, `/admin/products`, `/admin/policies`, `/admin/policies/:id`, `/admin/claims`, `/admin/claims/:id`, `/admin/security`, `/admin/payments`.
+
+Unknown paths show the not-found page. The router restores session state through `/api/auth/me` on refresh; failed restoration leaves the user signed out. The shared app shell renders routed pages through `router-outlet`.
 
 ## 9. Additional Features
 
-The backend has simulated payments, report summaries, policy and claim status transitions, security monitoring, audit history, and claim document storage. Angular currently reads reports and provides starter purchase/payment/claim actions. Policy printing, claim timeline rendering, and document upload are not complete in Angular.
+- Customer and administrator dashboards use API data for policy, claim, payment and activity summaries.
+- The customer can print a policy/payment receipt or save it as PDF from the browser print dialog.
+- Claim details show the status timeline, review date, rejection reason, settlement and supporting documents.
+- Administrators can investigate security events and unlock locked accounts.
+- Payment processing is simulated; no live payment gateway or real money transaction is used.
+- Angular production bundle warning budget is set to 700 kB (the initial bundle is currently about 634 kB). This removes the 500 kB warning with a small configuration change; routes were not lazy-loaded.
 
 ## 10. Java Concepts Implemented
 
-See [`JAVA_CONCEPTS_GUIDE.md`](JAVA_CONCEPTS_GUIDE.md) and [`JAVA_SYLLABUS_MAPPING.md`](JAVA_SYLLABUS_MAPPING.md). They describe concepts verified in Java source; the Angular migration does not change those Java examples.
+The backend demonstrates classes and objects, constructors and inheritance (`Person`/`Customer`), encapsulation, interfaces and repositories, collections, exception handling, validation, service/controller separation, JDBC-backed persistence through JPA, enums, and basic concurrency-safe queue methods. See [JAVA_CONCEPTS_GUIDE.md](JAVA_CONCEPTS_GUIDE.md) and [JAVA_SYLLABUS_MAPPING.md](JAVA_SYLLABUS_MAPPING.md) for source-linked examples.
 
 ## 11. API Endpoints
 
-- Auth: `POST /api/auth/register`, `/login`, `/logout`; `GET /api/auth/me`
-- Customers: `GET/POST /api/customers`, `GET/PUT/DELETE /api/customers/{id}`, `GET/PUT /api/customers/me`
-- Products: `GET /api/products[/{id}]`; `POST/PUT/DELETE /api/products[/{id}]`; `PUT /api/products/{id}/status`
-- Policies: quote, purchase, list/detail, renew, cancel, approve, reject, summary under `/api/policies`
-- Payments: `GET/POST /api/payments`, `GET /api/payments/{id}/receipt`
-- Claims: list/create/detail, review/approve/reject/settle, document upload/download under `/api/claims`
-- Reports/security: `GET /api/reports/summary`, `/api/dashboard/customer`, `/api/security/dashboard`; security event investigate and user unlock under `/api/security`
-
-See [`docs/API.md`](docs/API.md) for payload and role details.
+- Authentication: `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`
+- Customers: `/api/customers`, `/api/customers/{id}`, `/api/customers/{id}/activate`, `/api/customers/me`
+- Products: `/api/products`, `/api/products/{id}`, `/api/products/{id}/status`
+- Policies: `/api/policies/quote`, `/api/policies`, `/api/policies/{id}`, `/api/policies/{id}/renew`, `/api/policies/{id}/cancel`, `/api/policies/{id}/approve`, `/api/policies/{id}/reject`, `/api/policies/summary`
+- Payments: `/api/payments`, `/api/payments/{id}/receipt`
+- Claims and documents: `/api/claims`, `/api/claims/{id}`, `/api/claims/{id}/review`, `/api/claims/{id}/approve`, `/api/claims/{id}/reject`, `/api/claims/{id}/settle`, `/api/claims/{id}/documents`, `/api/claims/{id}/documents/{docId}`
+- Reports and security: `/api/reports/summary`, `/api/dashboard/customer`, `/api/security/dashboard`, `/api/security/events/{eventId}/investigate`, `/api/security/users/{userId}/unlock`
 
 ## 12. Installation and Execution
 
-1. Configure MySQL and run `database/schema.sql`; optional demonstration data is in `database/sample-data.sql`.
-2. Copy `src/main/resources/application.properties.example` to the ignored `application-local.properties` and configure local database settings.
-3. Backend: `mvn spring-boot:run` (API on port 8080).
-4. Frontend: `cd frontend`, `npm install` if needed, then `npm start` (Angular on port 4200).
-5. Backend tests: `mvn test`; frontend production build: from `frontend`, `npm run build`.
+### Requirements
+
+Install JDK 21, Maven, MySQL 8, Node.js/npm, and Angular CLI only if desired. From the repository root, install frontend packages once with `cd frontend` then `npm install`.
+
+### Create the isolated test database
+
+Run this once in MySQL as root. The application password is configured locally and is not stored in this repository:
+
+```sql
+CREATE DATABASE IF NOT EXISTS insurance_test;
+GRANT ALL PRIVILEGES ON insurance_test.* TO 'insurance_app'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+The test profile uses `jdbc:mysql://localhost:3306/insurance_test...` and reads credentials from the ignored local configuration or environment. `mvn test` rebuilds this test schema from `database/schema.sql` and `database/sample-data.sql`; it does not target `insurance_db`.
+
+### Prepare/reset the demonstration database
+
+Create `insurance_db`, grant the local `insurance_app` user access, and put the database username/password in the ignored `src/main/resources/application-local.properties` (or environment variables). Never commit that local file.
+
+To reset the demonstration database, run these PowerShell commands from the repository root. Each `mysql.exe --password` invocation prompts for the password. This destroys current data in `insurance_db` before restoring sample data; do not run it if you need to keep existing records.
+
+```powershell
+Get-Content -Raw .\database\schema.sql | mysql.exe --user=insurance_app --password insurance_db
+Get-Content -Raw .\database\sample-data.sql | mysql.exe --user=insurance_app --password insurance_db
+```
+
+### Start the backend
+
+From the repository root, in one terminal:
+
+```powershell
+mvn spring-boot:run
+```
+
+The API listens on `http://localhost:8080`.
+
+### Start the Angular frontend
+
+In another terminal:
+
+```powershell
+cd frontend
+npm start
+```
+
+Open `http://localhost:4200`.
+
+### Run automated checks
+
+From the repository root:
+
+```powershell
+mvn test
+cd frontend
+ng test --watch=false
+ng build
+```
+
+The Maven tests use `insurance_test`. The configured Angular tests use Vitest/jsdom and run headlessly in this repository.
 
 ## 13. Test Credentials
 
-Demo account usernames are defined in the optional sample data. Passwords are intentionally not repeated in this documentation; configure local demo credentials privately.
+The local sample data includes these demo accounts:
+
+| Role | Username | Password |
+|---|---|---|
+| Administrator | `admin` | `Admin@123` |
+| Customer | `arjun` | `Customer@123` |
+
+The other sample customer accounts (`priya`, `rohan`, `meera`, and `karthik`) use the same customer demo password. These are sample-only credentials; change or remove them before any deployment.
 
 ## 14. Screenshots
 
-No screenshots are included. Capture the Angular login, customer workflows, and admin dashboard after completing live browser verification.
-
-## Verification summary
-
-`mvn test` passed (9 tests). `npm run build` passed with a bundle budget warning. The UI has not been exercised in a browser, and the entity-by-entity CRUD audit against a live session was not completed. See [`EVALUATION_RUBRIC_MAPPING.md`](EVALUATION_RUBRIC_MAPPING.md) for honest criterion status and a demonstration checklist.
+No screenshots are fabricated or included. See [docs/screenshots/README.md](docs/screenshots/README.md) for the suggested files and the view each should capture.

@@ -2,7 +2,7 @@
 
 This guide describes concepts that are present in the project's Java source. Examples are copied from the named classes. For a short source index, see [JAVA_SYLLABUS_MAPPING.md](JAVA_SYLLABUS_MAPPING.md); for short spoken answers, see [docs/VIVA.md](docs/VIVA.md); the project overview and demo account instructions are in [README.md](README.md).
 
-The Angular client in `frontend/` is separate TypeScript code and does not alter these Java examples. The Spring backend remains the source of API validation, session authentication, role checks, and database persistence. Angular coverage is still partial; see `EVALUATION_RUBRIC_MAPPING.md` before describing UI features in a viva.
+The Angular client in `frontend/` is separate TypeScript code and does not alter these Java examples. The Spring backend remains the source of API validation, session authentication, role checks, and database persistence. The implementation and verification status of Angular features is recorded in `EVALUATION_RUBRIC_MAPPING.md`; those screens still need a manual browser check.
 
 ### Java program structure — Week 1: Structure of a Java Program
 
@@ -274,6 +274,8 @@ The project uses `ArrayList` for policy results and `LinkedList` for a claim sta
 ### Backend form validation in request DTOs
 
 The REST API validates request objects before service methods run. For example, `AuthDto.RegisterRequest` uses `@NotBlank`, `@Email`, `@Size`, and `@Pattern` for username, email, password, and phone; `ClaimDto.SubmitClaimRequest` uses `@NotNull`, `@PastOrPresent`, `@NotBlank`, `@DecimalMin`, and `@Positive`. Controllers mark request bodies with `@Valid`, and `GlobalExceptionHandler` converts invalid field values into a clear 400 response. Service checks still enforce rules that depend on database records, such as claim ownership and available policy coverage.
+
+`CustomerService.deactivateCustomer` and `activateCustomer` change the linked user's `enabled` status instead of removing the customer and user rows. `CustomerController` exposes these transitions through `DELETE /api/customers/{id}` and `PUT /api/customers/{id}/activate`. The MockMvc test `CustomerManagementTest.adminCanCreateEditAndDeactivateCustomer` verifies both transitions and the linked user state. `GlobalExceptionHandler.handleMethodNotSupported` returns HTTP 405 when a known route receives the wrong method; `handleResourceNotFound` returns HTTP 404 for an API path without a route. Both avoid returning a generic internal server error for unsupported CRUD requests.
 
 The requested concepts above are present in source, so no additional syllabus concept is needed to describe the current implementation. These topics are not shown as separate project demonstrations:
 

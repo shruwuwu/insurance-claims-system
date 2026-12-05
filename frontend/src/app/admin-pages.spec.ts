@@ -51,10 +51,12 @@ describe('admin page API rendering and actions', () => {
 
   it('requires a rejection reason and sends a valid settlement amount', () => {
     const f=TestBed.createComponent(AdminClaimDetailPage);f.detectChanges();const h=TestBed.inject(HttpTestingController);
-    h.expectOne(`${environment.apiUrl}/claims/8`).flush({claimId:8,claimNumber:'CLM-8',claimStatus:'UNDER_REVIEW'});f.detectChanges();
+    h.expectOne(`${environment.apiUrl}/claims/8`).flush({claimId:8,claimNumber:'CLM-8',claimStatus:'UNDER_REVIEW',requestedAmount:1000,policyCoverageAmount:1500});f.detectChanges();
     f.componentInstance.reject();expect(h.match(`${environment.apiUrl}/claims/8/reject`).length).toBe(0);
     f.componentInstance.rejectForm.controls.rejectionReason.setValue('   ');f.componentInstance.reject();expect(h.match(`${environment.apiUrl}/claims/8/reject`).length).toBe(0);
-    f.componentInstance.approveForm.controls.settlementAmount.setValue(1200);f.componentInstance.approve();
+    f.componentInstance.approveForm.controls.settlementAmount.setValue(2000);f.componentInstance.approve();
+    expect(h.match(`${environment.apiUrl}/claims/8/approve`).length).toBe(0);
+    f.componentInstance.approveForm.controls.settlementAmount.setValue(800);f.componentInstance.approve();
     h.expectOne({url:`${environment.apiUrl}/claims/8/approve`,method:'PUT'}).flush({claimId:8,claimStatus:'APPROVED',settlementAmount:1200});f.detectChanges();
     expect((f.nativeElement as HTMLElement).textContent).toContain('APPROVED');h.verify();
   });

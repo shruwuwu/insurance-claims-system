@@ -1,69 +1,68 @@
 # Evaluation Rubric Mapping
 
-Statuses below reflect source inspection and commands run in this workspace. UI workflows have not been browser-tested.
+Verification status means the strongest evidence currently available. Angular has not been checked in a live browser; all five criteria still need a manual browser demonstration before being described as browser-verified.
 
-## 1. Entity CRUD and persistence — 10 marks
+## Criterion 1: Entities and CRUD operations — 10 marks
 
-**Implemented:** JPA mappings, repositories, and REST endpoints exist for the requested entities. Customer/product deactivation and policy/claim transitions preserve relationships. Payments and security/audit history are append-only by design.
+- **Features:** Ten JPA entities and schema relationships; customer accounts can be deactivated/reactivated; products are deleted only if no policy history depends on them and otherwise deactivated; policies and claims use status transitions; payments, claim documents, security events, login attempts and audit logs preserve their history.
+- **Source files:** `src/main/java/com/bmsce/insurance/entity/`, `repository/`, `service/`, `controller/`, `database/schema.sql`, `frontend/src/app/admin-pages.ts`, `frontend/src/app/customer-pages.ts`.
+- **Endpoints:** `/api/auth/**`, `/api/customers/**`, `/api/products/**`, `/api/policies/**`, `/api/payments/**`, `/api/claims/**`, `/api/security/dashboard`.
+- **Demonstrate:** Admin creates/edits/deactivates/reactivates a customer; creates/edits/deactivates a product; customer purchases and pays for a policy and submits a claim; admin reviews it; show payment and security/audit history remains visible.
+- **Automated evidence:** `CustomerManagementTest` covers customer create/edit/deactivate/reactivate. `EndToEndFlowTest` covers product create/read/update/delete-or-deactivate, customer/profile/account operations, policy purchase/read/status transitions, append-only payment/document/claim/security/audit behavior and role boundaries.
+- **Verification status:** **automated test**. The Angular controls are implemented, but visual workflows still need a manual browser check.
 
-**Files:** `src/main/java/com/bmsce/insurance/entity`, `repository`, `controller`, `service`; `database/schema.sql`.
+## Criterion 2: Form-level validation — 5 marks
 
-**APIs:** `/api/customers`, `/api/products`, `/api/policies`, `/api/payments`, `/api/claims`, `/api/security/dashboard`, `/api/auth`.
+- **Features:** Reactive Forms show field-level messages. Backend request DTOs use Bean Validation for auth, customer, product, policy, payment and claim inputs. Service rules check policy coverage, quote/purchase constraints, claim dates/amounts and settlement limits. Document upload checks file type and the 5 MB limit.
+- **Source files:** `frontend/src/app/app.ts`, `customer-pages.ts`, `admin-pages.ts`; `src/main/java/com/bmsce/insurance/dto/`, `service/ClaimService.java`, `exception/GlobalExceptionHandler.java`.
+- **Endpoints:** `/api/auth/register`, `/api/auth/login`, `/api/customers/**`, `/api/products`, `/api/policies/quote`, `/api/policies`, `/api/payments`, `/api/claims`, `/api/claims/{id}/approve`, `/api/claims/{id}/reject`, `/api/claims/{id}/documents`.
+- **Demonstrate:** Submit invalid required/email/password/phone/numeric/date/coverage/rejection/file values, then show the adjacent client message and server response; submit valid values afterward.
+- **Automated evidence:** `EndToEndFlowTest` and `ClaimRequestValidationTest` exercise invalid and valid request paths, including future/out-of-period incidents, excess claim and settlement amounts, mandatory rejection reason, disallowed and oversized files.
+- **Verification status:** **automated test**. The field-level rendering and interaction need a manual browser check.
 
-**Demo:** Create a customer/product, purchase a policy, simulate payment, submit/review a claim, and inspect security history.
+## Criterion 3: Angular to backend integration — 5 marks
 
-**Status:** Backend coverage exists and `mvn test` passed (9 tests). Per-entity CRUD was not fully exercised against MySQL. Angular does not yet expose every create/update/delete operation; mapping and gaps are listed in README.
+- **Features:** Angular HttpClient services load and mutate API data; cookie credentials support session authentication; loading, error and empty states are rendered; dashboards use backend records; product list and customer/admin workflows call the REST API.
+- **Source files:** `frontend/src/app/app.ts` (HttpClient service classes), `customer-pages.ts`, `admin-pages.ts`, `frontend/src/environments/environment.ts`, `src/main/java/com/bmsce/insurance/security/SecurityConfig.java`.
+- **Endpoints:** `/api/auth/**`, `/api/customers/**`, `/api/products/**`, `/api/policies/**`, `/api/payments/**`, `/api/claims/**`, `/api/reports/summary`, `/api/dashboard/customer`, `/api/security/**`.
+- **Demonstrate:** Run both servers, sign in, browse products, perform customer and admin operations, and show API responses in the UI. Use the browser Network tab to show the calls and session cookie.
+- **Automated evidence:** Angular component tests use `HttpTestingController`; MockMvc tests exercise backend persistence and permissions. The builds check compilation and template wiring.
+- **Verification status:** **needs manual browser check**. The HTTP integration is covered in automated tests, but no live browser session was run.
 
-## 2. Form validation — 5 marks
+## Criterion 4: Routing — 5 marks
 
-**Implemented:** DTO Bean Validation and server-side business rules for registration, profile, product, policy, payment, claim and claim review. Angular login/register, profile, and claim starter forms use Reactive Forms.
+- **Features:** Public, customer and admin routes; `:id` detail routes; authentication and role guards; session restore with `/api/auth/me`; not-found page; shared shell and router outlet.
+- **Source files:** `frontend/src/app/app.routes.ts`, `auth.guards.ts`, `app.config.ts`, `app.ts`.
+- **Endpoints:** `/api/auth/me` is used to restore the signed-in session; backend authorization protects the corresponding `/api/**` calls.
+- **Demonstrate:** Open a protected deep link while signed out; sign in and refresh a detail route; try an admin route as a customer; open an invalid path.
+- **Automated evidence:** `app.routes.spec.ts` and app page tests cover route guards and component behavior; build validates route/component imports.
+- **Verification status:** **needs manual browser check**. Direct refresh and navigation in a real browser have not been run in this verification.
 
-**Files:** `dto/*Dto.java`, `service/ClaimService.java`, `frontend/src/app/app.ts`.
+## Criterion 5: Additional features — 5 marks
 
-**APIs:** `POST /api/auth/register`, `/api/products`, `/api/policies`, `/api/payments`, `/api/claims`; customer update and claim review routes.
+- **Features:** API-backed dashboards; simulated payment and receipts; printable policy receipt; claim status timeline, documents and settlement/rejection details; security dashboard with event investigation and account unlock; audit trail.
+- **Source files:** `ReportController.java`, `SecurityController.java`, `ClaimController.java`, `SecurityAuditService.java`, `frontend/src/app/customer-pages.ts`, `frontend/src/app/admin-pages.ts`.
+- **Endpoints:** `/api/reports/summary`, `/api/dashboard/customer`, `/api/payments/{id}/receipt`, `/api/claims/{id}`, `/api/claims/{id}/documents/{docId}`, `/api/security/dashboard`, `/api/security/events/{eventId}/investigate`, `/api/security/users/{userId}/unlock`.
+- **Demonstrate:** Show customer and admin statistics, simulate a failed and successful payment, print/save a policy receipt, review a claim timeline and attachment, investigate a security event, then show the audit trail.
+- **Automated evidence:** MockMvc workflow and Angular component tests cover the underlying API paths and rendering of representative states. Maven and Angular builds compile the full app.
+- **Verification status:** **needs manual browser check**. Print behavior and the complete live workflows have not been run in a browser.
 
-**Demo:** Try invalid registration values and invalid claim values, then inspect the server response.
+## Timed faculty demonstration (about 10 minutes)
 
-**Status:** Backend validation exists. Angular field-level messages are rudimentary; comprehensive validation, file upload validation UI, and API field-error mapping are incomplete. Invalid and valid form submissions were not browser-tested.
+1. **0:00–1:00 — Start:** Start MySQL, run `mvn spring-boot:run`, then run `npm start` from `frontend`; open `http://localhost:4200`.
+2. **1:00–2:00 — Public catalog:** Show products and category filter; select a product to begin purchase.
+3. **2:00–4:00 — Customer workflow:** Sign in as a sample customer; show dashboard/profile, purchase quote, policy list/detail and printable receipt.
+4. **4:00–5:30 — Payment:** Simulate a payment, show success/failure message, history and receipt.
+5. **5:30–7:00 — Claim:** Submit a valid claim and document; show claim details, status timeline and attachment.
+6. **7:00–9:00 — Administrator workflow:** Sign in as admin; show dashboard, customer/product status controls, policy review and claim approve/reject/settle screens.
+7. **9:00–10:00 — Records/security:** Show payment totals, security events/login attempts/audit logs; explain append-only records and status-based deactivation.
 
-## 3. Angular to backend integration — 5 marks
+## Known limitations
 
-**Implemented:** Angular HttpClient calls the session-backed REST API with credentials; seven named service classes are available. CORS allows the local Angular origin.
-
-**Files:** `frontend/src/app/app.ts`, `frontend/src/environments/environment.ts`, `SecurityConfig.java`.
-
-**APIs:** Service calls address auth, customers, products, policies, payments, claims, security and report endpoints.
-
-**Demo:** Start backend and `ng serve`, sign in, and inspect real API data.
-
-**Status:** Build verified; browser/API workflow not verified. Several pages are generic data views and some actions/forms are incomplete, so the criterion is only partially satisfied.
-
-## 4. Routing — 5 marks
-
-**Implemented:** The rubric routes are declared, including `:id` paths, auth/role guards, and a not-found page. Guards restore a session using `/api/auth/me`.
-
-**Files:** `frontend/src/app/app.routes.ts`, `app.config.ts`, `app.ts`.
-
-**Demo:** Refresh a protected route while signed in, then try customer access to an admin URL.
-
-**Status:** Angular production build passed. Browser refresh and role-denial behavior were not manually tested.
-
-## 5. Additional features — 5 marks
-
-**Implemented in backend:** Simulated payments; report summaries; claim timeline data, document upload/download; security events, failed-login tracking, audit logs; policy status workflows.
-
-**Files/APIs:** `ReportController`, `ClaimController`, `SecurityController`, `/api/reports/summary`, `/api/dashboard/customer`, `/api/claims`, `/api/security/dashboard`.
-
-**Demo:** Show dashboard values, simulate a payment, inspect the claim timeline/security records.
-
-**Status:** Backend endpoints exist and current test suite passes. Angular visualizations, printable receipts, claim timeline, file controls, and security investigation controls remain incomplete; no live UI demonstration was performed.
-
-## Faculty demonstration sequence
-
-1. Start MySQL and Spring Boot, then Angular.
-2. Browse public products; register or sign in with a privately configured local account.
-3. Show customer dashboard/profile, purchase a product, inspect policies, simulate payment, and submit a claim.
-4. Sign in as admin; show report data and inspect customer/product/policy/claim/security screens.
-5. Explain that payment and audit/security records are append-only and show the README CRUD table.
-
-Do not claim an item as verified until its live UI/API workflow has been demonstrated.
+- No live browser verification is claimed in this document. Faculty demo behavior should be checked manually before evaluation.
+- Payments are simulated and do not connect to a real gateway.
+- Printable policy/payment receipts use the browser print dialog; there is no server-generated PDF.
+- Payment records and security/audit history are intentionally append-only; claim documents are immutable attachments.
+- The Angular initial bundle is about 634 kB. Its warning budget is 700 kB; routes are not currently lazy-loaded.
+- The local CORS/CSRF configuration is for localhost development and requires hardening before public deployment.
+- Maven test initialization recreates `insurance_test` from schema/sample SQL; it must remain separate from `insurance_db`.

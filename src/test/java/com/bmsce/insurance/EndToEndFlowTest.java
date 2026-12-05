@@ -39,6 +39,7 @@ class EndToEndFlowTest {
     void fullInsuranceWorkflowWorksEndToEnd() throws Exception {
         String uname = "e2e_" + System.currentTimeMillis();
         Long createdProductId = null;
+        Long unusedProductId = null;
         Long createdPolicyId = null;
         Long rejectedPolicyId = null;
         Long createdClaimId = null;
@@ -48,12 +49,20 @@ class EndToEndFlowTest {
 
         try {
             // 1. Admin logs in and creates a product
+            mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\":\"\",\"password\":\"\"}"))
+                    .andExpect(status().isBadRequest());
             MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"username\":\"admin\",\"password\":\"Admin@123\"}"))
                     .andExpect(status().isOk())
                     .andReturn();
             MockHttpSession adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
+
+            mockMvc.perform(post("/api/products").session(adminSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"productName\":\"Invalid Plan\",\"category\":\"HEALTH\",\"description\":\"bad coverage\",\"coverageAmount\":0,\"durationMonths\":0}"))
+                    .andExpect(status().isBadRequest());
 
             String productJson = """
                     {
@@ -72,6 +81,19 @@ class EndToEndFlowTest {
                     .andExpect(jsonPath("$.productName").exists())
                     .andReturn();
             createdProductId = objectMapper.readTree(prodRes.getResponse().getContentAsString()).get("productId").asLong();
+            mockMvc.perform(get("/api/products/" + createdProductId)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.productId").value(createdProductId));
+            mockMvc.perform(put("/api/products/" + createdProductId).session(adminSession)
+                            .contentType(MediaType.APPLICATION_JSON).content(productJson))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.productName").exists());
+            MvcResult unusedProduct = mockMvc.perform(post("/api/products").session(adminSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(productJson.replace("E2E Test Health Plan", "Unused E2E Plan")))
+                    .andExpect(status().isCreated()).andReturn();
+            unusedProductId = objectMapper.readTree(unusedProduct.getResponse().getContentAsString()).get("productId").asLong();
+            mockMvc.perform(delete("/api/products/" + unusedProductId).session(adminSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.message").value("Product deleted successfully."));
+            assertFalse(productRepository.existsById(unusedProductId));
 
             // 2. Customer registers and logs in
             mockMvc.perform(post("/api/auth/register")
@@ -104,6 +126,20 @@ class EndToEndFlowTest {
                     .andExpect(status().isOk())
                     .andReturn();
             MockHttpSession custSession = (MockHttpSession) custLogin.getRequest().getSession(false);
+            mockMvc.perform(get("/api/auth/me").session(custSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.username").value(uname));
+            mockMvc.perform(get("/api/customers/me").session(custSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.customerId").value(createdCustomerId));
+            mockMvc.perform(get("/api/customers").session(adminSession)).andExpect(status().isOk());
+
+            mockMvc.perform(put("/api/customers/me").session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"Bad Update\",\"email\":\"not-email\",\"phone\":\"abc\",\"address\":\"Somewhere\"}"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(put("/api/customers/me").session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"E2E Updated\",\"email\":\"" + uname + "@example.com\",\"phone\":\"9876500001\",\"address\":\"Updated address\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("E2E Updated"));
 
             // Protected routes reject anonymous users and customer access to admin data.
             mockMvc.perform(get("/api/policies")).andExpect(status().isUnauthorized());
@@ -112,6 +148,14 @@ class EndToEndFlowTest {
                     .andExpect(status().isForbidden());
 
             // 3. Customer requests quotation and purchases policy
+            mockMvc.perform(post("/api/policies/quote").session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"productId\":" + createdProductId + ",\"coverageAmount\":0,\"durationMonths\":0}"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(post("/api/policies").session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"productId\":" + createdProductId + ",\"coverageAmount\":0,\"durationMonths\":0}"))
+                    .andExpect(status().isBadRequest());
             mockMvc.perform(post("/api/policies/quote")
                             .session(custSession)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -137,8 +181,17 @@ class EndToEndFlowTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.policyStatus").value("ACTIVE"));
             mockMvc.perform(put("/api/policies/" + rejectedPolicyId + "/reject").session(adminSession))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.policyStatus").value("REJECTED"));
+            mockMvc.perform(get("/api/policies").session(adminSession)).andExpect(status().isOk());
+            mockMvc.perform(get("/api/policies/" + createdPolicyId).session(custSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.policyId").value(createdPolicyId));
+            mockMvc.perform(delete("/api/policies/" + rejectedPolicyId).session(adminSession))
+                    .andExpect(status().isMethodNotAllowed());
 
             // 4. Customer simulates failed payment, then succeeds -> policy becomes ACTIVE
+            mockMvc.perform(post("/api/payments").session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"policyId\":" + createdPolicyId + ",\"paymentMethod\":\"CASH\"}"))
+                    .andExpect(status().isBadRequest());
             mockMvc.perform(post("/api/payments")
                             .session(custSession)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -157,10 +210,18 @@ class EndToEndFlowTest {
             mockMvc.perform(get("/api/payments/" + paymentId + "/receipt").session(custSession))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.receiptNumber").exists());
+            mockMvc.perform(get("/api/payments").session(adminSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].paymentId").exists());
+            mockMvc.perform(put("/api/payments/" + paymentId).session(adminSession)).andExpect(status().isNotFound());
+            mockMvc.perform(delete("/api/payments/" + paymentId).session(adminSession)).andExpect(status().isNotFound());
 
             // 5. Customer submits invalid claim (excess amount), then valid claim
             String today = LocalDate.now().toString();
+            String beforeCoverage = LocalDate.now().minusDays(1).toString();
             String tomorrow = LocalDate.now().plusDays(1).toString();
+            mockMvc.perform(post("/api/claims").session(custSession).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"policyId\":" + createdPolicyId + ",\"incidentDate\":\"" + beforeCoverage + "\",\"incidentDescription\":\"Before coverage\",\"requestedAmount\":1000}"))
+                    .andExpect(status().isBadRequest());
             mockMvc.perform(post("/api/claims")
                             .session(custSession)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -182,6 +243,10 @@ class EndToEndFlowTest {
                     .andExpect(jsonPath("$.claimStatus").value("SUBMITTED"))
                     .andReturn();
             createdClaimId = objectMapper.readTree(claimRes.getResponse().getContentAsString()).get("claimId").asLong();
+            mockMvc.perform(get("/api/claims").session(adminSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].claimId").exists());
+            mockMvc.perform(get("/api/claims/" + createdClaimId).session(custSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.claimNumber").exists());
 
             // Customer claim tracking is read-only; every admin review action is forbidden.
             mockMvc.perform(put("/api/claims/" + createdClaimId + "/review").session(custSession))
@@ -201,11 +266,29 @@ class EndToEndFlowTest {
                     .andExpect(status().isBadRequest());
 
             MockMultipartFile goodPdf = new MockMultipartFile("file", "hospital_bill.pdf", "application/pdf", "%PDF-1.4 test".getBytes());
-            mockMvc.perform(multipart("/api/claims/" + createdClaimId + "/documents").file(goodPdf).session(custSession))
+            mockMvc.perform(multipart("/api/claims/" + createdClaimId + "/documents")
+                            .file(new MockMultipartFile("file", "too-large.pdf", "application/pdf", new byte[5 * 1024 * 1024 + 1])).session(custSession))
+                    .andExpect(status().isBadRequest());
+            MvcResult docResult = mockMvc.perform(multipart("/api/claims/" + createdClaimId + "/documents").file(goodPdf).session(custSession))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.originalFilename").value("hospital_bill.pdf"));
+                    .andExpect(jsonPath("$.originalFilename").value("hospital_bill.pdf")).andReturn();
+            long documentId = objectMapper.readTree(docResult.getResponse().getContentAsString()).get("documentId").asLong();
+            mockMvc.perform(get("/api/claims/" + createdClaimId + "/documents/" + documentId).session(custSession))
+                    .andExpect(status().isOk());
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/documents/" + documentId).session(adminSession))
+                    .andExpect(status().isMethodNotAllowed());
+            mockMvc.perform(delete("/api/claims/" + createdClaimId + "/documents/" + documentId).session(adminSession))
+                    .andExpect(status().isMethodNotAllowed());
+            mockMvc.perform(put("/api/claims/" + createdClaimId).session(adminSession)).andExpect(status().isMethodNotAllowed());
+            mockMvc.perform(delete("/api/claims/" + createdClaimId).session(adminSession)).andExpect(status().isMethodNotAllowed());
 
             // 7. Admin approves claim
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/approve").session(adminSession)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"settlementAmount\":0}"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/approve").session(adminSession)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"settlementAmount\":26000}"))
+                    .andExpect(status().isBadRequest());
             mockMvc.perform(put("/api/claims/" + createdClaimId + "/approve")
                             .session(adminSession)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -235,6 +318,8 @@ class EndToEndFlowTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.claimStatus").value("REJECTED"))
                     .andExpect(jsonPath("$.rejectionReason").value("Supporting evidence is incomplete"));
+            mockMvc.perform(put("/api/policies/" + createdPolicyId + "/cancel").session(custSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.policyStatus").value("CANCELLED"));
 
             // A product with policy history is deactivated rather than hard-deleted.
             mockMvc.perform(delete("/api/products/" + createdProductId).session(adminSession))
@@ -245,6 +330,33 @@ class EndToEndFlowTest {
             mockMvc.perform(get("/api/reports/summary").session(adminSession))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.totalCustomers").isNumber());
+            MvcResult security = mockMvc.perform(get("/api/security/dashboard").session(adminSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.recentLoginAttempts").isArray())
+                    .andExpect(jsonPath("$.recentAuditLogs").isArray()).andReturn();
+            JsonNode securityData = objectMapper.readTree(security.getResponse().getContentAsString());
+            assertFalse(securityData.get("recentLoginAttempts").isEmpty());
+            assertFalse(securityData.get("recentAuditLogs").isEmpty());
+            boolean sawTestLogin = false;
+            for (JsonNode attempt : securityData.get("recentLoginAttempts")) {
+                if (uname.equals(attempt.get("username").asText())) sawTestLogin = true;
+            }
+            assertTrue(sawTestLogin);
+            JsonNode event = securityData.get("recentEvents").get(0);
+            MvcResult investigated = mockMvc.perform(put("/api/security/events/" + event.get("eventId").asLong() + "/investigate").session(adminSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.investigated").value(true)).andReturn();
+            assertNotNull(investigated);
+            mockMvc.perform(put("/api/security/events/" + event.get("eventId").asLong()).session(adminSession)).andExpect(status().isNotFound());
+            mockMvc.perform(delete("/api/security/events/" + event.get("eventId").asLong() + "/investigate").session(adminSession)).andExpect(status().isMethodNotAllowed());
+            JsonNode loginAttempt = securityData.get("recentLoginAttempts").get(0);
+            mockMvc.perform(put("/api/security/login-attempts/" + loginAttempt.get("attemptId").asLong()).session(adminSession))
+                    .andExpect(status().isNotFound());
+            mockMvc.perform(delete("/api/security/login-attempts/" + loginAttempt.get("attemptId").asLong()).session(adminSession))
+                    .andExpect(status().isNotFound());
+            JsonNode auditLog = securityData.get("recentAuditLogs").get(0);
+            mockMvc.perform(put("/api/security/audit-logs/" + auditLog.get("auditId").asLong()).session(adminSession))
+                    .andExpect(status().isNotFound());
+            mockMvc.perform(delete("/api/security/audit-logs/" + auditLog.get("auditId").asLong()).session(adminSession))
+                    .andExpect(status().isNotFound());
 
         } finally {
             // Clean up test rows in reverse FK order
@@ -270,6 +382,9 @@ class EndToEndFlowTest {
             }
             if (createdProductId != null) {
                 productRepository.deleteById(createdProductId);
+            }
+            if (unusedProductId != null && productRepository.existsById(unusedProductId)) {
+                productRepository.deleteById(unusedProductId);
             }
             if (createdCustomerId != null) {
                 customerRepository.deleteById(createdCustomerId);

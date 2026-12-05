@@ -70,7 +70,10 @@ describe('customer page HTTP rendering', () => {
     const http=TestBed.inject(HttpTestingController);
     http.expectOne(`${environment.apiUrl}/customers/me`).flush({fullName:'Test Customer',email:'test@example.com',phone:'9876543210',address:'Bengaluru'});
     fixture.detectChanges();
-    const form=fixture.componentInstance.form;form.controls.fullName.setValue('Updated Customer');fixture.componentInstance.save();
+    const form=fixture.componentInstance.form;form.controls.dateOfBirth.setValue('2999-01-01');fixture.componentInstance.save();
+    expect(form.controls.dateOfBirth.errors?.['futureDate']).toBe(true);
+    expect(http.match(`${environment.apiUrl}/customers/me`).length).toBe(0);
+    form.controls.dateOfBirth.setValue(null);form.controls.fullName.setValue('Updated Customer');fixture.componentInstance.save();
     const request=http.expectOne(`${environment.apiUrl}/customers/me`);
     expect(request.request.method).toBe('PUT');request.flush({});fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Profile updated.');http.verify();
