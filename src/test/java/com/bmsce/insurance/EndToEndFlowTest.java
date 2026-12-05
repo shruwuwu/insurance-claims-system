@@ -170,6 +170,18 @@ class EndToEndFlowTest {
                     .andReturn();
             createdClaimId = objectMapper.readTree(claimRes.getResponse().getContentAsString()).get("claimId").asLong();
 
+            // Customer claim tracking is read-only; every admin review action is forbidden.
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/review").session(custSession))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/approve").session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"settlementAmount\":1000}"))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/reject").session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"rejectionReason\":\"Not allowed\"}"))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/settle").session(custSession))
+                    .andExpect(status().isForbidden());
+
             // 6. File upload validation: reject .exe, accept .pdf
             MockMultipartFile badFile = new MockMultipartFile("file", "malware.exe", "application/octet-stream", "MZ".getBytes());
             mockMvc.perform(multipart("/api/claims/" + createdClaimId + "/documents").file(badFile).session(custSession))

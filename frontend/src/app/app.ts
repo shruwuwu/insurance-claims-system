@@ -61,7 +61,14 @@ export class ApiService {
 @Injectable({ providedIn: 'root' }) export class ProductService extends ApiService {}
 @Injectable({ providedIn: 'root' }) export class PolicyService extends ApiService {}
 @Injectable({ providedIn: 'root' }) export class PaymentService extends ApiService {}
-@Injectable({ providedIn: 'root' }) export class ClaimService extends ApiService {}
+@Injectable({ providedIn: 'root' }) export class ClaimService extends ApiService {
+  downloadDocument(claimId: number, documentId: number) {
+    return this.http.get(`${environment.apiUrl}/claims/${claimId}/documents/${documentId}`, {
+      withCredentials: true,
+      responseType: 'blob',
+    });
+  }
+}
 @Injectable({ providedIn: 'root' }) export class SecurityService extends ApiService {}
 
 @Component({
@@ -72,7 +79,8 @@ export class ApiService {
   template: `
     <div class="shell">
       <aside>
-        <a class="brand" routerLink="/products">SurePath</a>
+        <a class="brand" routerLink="/products">BMSCE Insurance</a>
+        @if (auth.user()?.role === 'CUSTOMER') { <a routerLink="/customer/purchase">Purchase policy</a> }
         <small>{{ auth.user()?.role || 'INSURANCE' }}</small>
         @for (item of links; track item.path) {
           @if ((!item.role && !auth.user()) || (item.role && item.role === auth.user()?.role)) {
@@ -82,7 +90,7 @@ export class ApiService {
         @if (auth.user()) { <button class="logout" (click)="logout()">Sign out</button> }
       </aside>
       <section class="main">
-        <header>Insurance Policy &amp; Claims <span>{{ auth.user()?.fullName || auth.user()?.username || 'Welcome' }}</span></header>
+        <header>BMSCE Insurance <span>{{ auth.user()?.fullName || auth.user()?.username || 'Welcome' }}</span></header>
         <router-outlet />
       </section>
     </div>
