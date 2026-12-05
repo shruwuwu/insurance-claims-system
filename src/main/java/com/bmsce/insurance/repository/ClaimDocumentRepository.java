@@ -7,5 +7,6 @@ import java.util.Optional;
 
 public interface ClaimDocumentRepository extends JpaRepository<ClaimDocument, Long> {
     List<ClaimDocument> findByClaimClaimIdOrderByUploadedAtDesc(Long claimId);
+    List<ClaimDocument> findByClaimClaimIdAndActiveTrueOrderByUploadedAtDesc(Long claimId);
     Optional<ClaimDocument> findByDocumentIdAndClaimClaimId(Long documentId, Long claimId);
 }

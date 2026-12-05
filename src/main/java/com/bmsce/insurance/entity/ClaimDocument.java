@@ -28,6 +28,9 @@ public class ClaimDocument {
     @Column(name = "file_size", nullable = false)
     private long fileSize;
 
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
+
     @Column(name = "uploaded_at", nullable = false)
     private LocalDateTime uploadedAt = LocalDateTime.now();
 
@@ -83,6 +86,14 @@ public class ClaimDocument {
 
     public void setFileSize(long fileSize) {
         this.fileSize = fileSize;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public LocalDateTime getUploadedAt() {

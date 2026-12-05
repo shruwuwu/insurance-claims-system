@@ -73,6 +73,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/customers").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/policies/*/approve", "/api/policies/*/reject").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/claims/*/review", "/api/claims/*/approve", "/api/claims/*/reject", "/api/claims/*/settle").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/claims/*/documents/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/claims/*/documents/*").hasRole("ADMIN")
                 // All other API endpoints require authentication
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()

@@ -277,6 +277,8 @@ The REST API validates request objects before service methods run. For example, 
 
 `CustomerService.deactivateCustomer` and `activateCustomer` change the linked user's `enabled` status instead of removing the customer and user rows. `CustomerController` exposes these transitions through `DELETE /api/customers/{id}` and `PUT /api/customers/{id}/activate`. The MockMvc test `CustomerManagementTest.adminCanCreateEditAndDeactivateCustomer` verifies both transitions and the linked user state. `GlobalExceptionHandler.handleMethodNotSupported` returns HTTP 405 when a known route receives the wrong method; `handleResourceNotFound` returns HTTP 404 for an API path without a route. Both avoid returning a generic internal server error for unsupported CRUD requests.
 
+`ClaimService.replaceDocument` validates a replacement attachment and updates its stored filename, content type, size and upload date while keeping the document ID. `deactivateDocument` marks a document inactive instead of deleting its database row or stored evidence. The admin-only `PUT` and `DELETE /api/claims/{id}/documents/{docId}` endpoints expose those operations, and `EndToEndFlowTest` verifies replacement, deactivation, access control and that inactive documents no longer appear in claim details.
+
 The requested concepts above are present in source, so no additional syllabus concept is needed to describe the current implementation. These topics are not shown as separate project demonstrations:
 
 - Week 12, multithreading and thread control: not demonstrated. `NotificationQueueService` uses synchronized methods to protect the shared queue, but the project has no explicit thread creation or coordination example.

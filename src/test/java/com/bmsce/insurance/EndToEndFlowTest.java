@@ -275,10 +275,27 @@ class EndToEndFlowTest {
             long documentId = objectMapper.readTree(docResult.getResponse().getContentAsString()).get("documentId").asLong();
             mockMvc.perform(get("/api/claims/" + createdClaimId + "/documents/" + documentId).session(custSession))
                     .andExpect(status().isOk());
-            mockMvc.perform(put("/api/claims/" + createdClaimId + "/documents/" + documentId).session(adminSession))
-                    .andExpect(status().isMethodNotAllowed());
+            MockMultipartFile replacementPdf = new MockMultipartFile("file", "updated_bill.pdf", "application/pdf", "%PDF-1.4 updated".getBytes());
+            mockMvc.perform(multipart("/api/claims/" + createdClaimId + "/documents/" + documentId).file(replacementPdf).with(request -> {
+                        request.setMethod("PUT");
+                        return request;
+                    }).session(custSession))
+                    .andExpect(status().isForbidden());
+            MvcResult replacedDocument = mockMvc.perform(multipart("/api/claims/" + createdClaimId + "/documents/" + documentId).file(replacementPdf).with(request -> {
+                        request.setMethod("PUT");
+                        return request;
+                    }).session(adminSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.documentId").value(documentId))
+                    .andExpect(jsonPath("$.originalFilename").value("updated_bill.pdf")).andExpect(jsonPath("$.active").value(true)).andReturn();
+            assertNotNull(replacedDocument);
+            mockMvc.perform(delete("/api/claims/" + createdClaimId + "/documents/" + documentId).session(custSession))
+                    .andExpect(status().isForbidden());
             mockMvc.perform(delete("/api/claims/" + createdClaimId + "/documents/" + documentId).session(adminSession))
-                    .andExpect(status().isMethodNotAllowed());
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+            mockMvc.perform(get("/api/claims/" + createdClaimId + "/documents/" + documentId).session(adminSession))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(get("/api/claims/" + createdClaimId).session(adminSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.documents").isEmpty());
             mockMvc.perform(put("/api/claims/" + createdClaimId).session(adminSession)).andExpect(status().isMethodNotAllowed());
             mockMvc.perform(delete("/api/claims/" + createdClaimId).session(adminSession)).andExpect(status().isMethodNotAllowed());
 

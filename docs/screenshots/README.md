@@ -15,7 +15,7 @@ Capture these from the running Angular application after using the local demo ac
 | `09-admin-customer-management.png` | Customer list with search and add/edit/deactivate/reactivate controls |
 | `10-admin-products.png` | Product list and product form with status action |
 | `11-admin-policy-review.png` | Admin policy list/detail with status filter and approve/reject actions |
-| `12-admin-claim-review.png` | Claim detail with under-review, settlement and mandatory rejection controls |
+| `12-admin-claim-review.png` | Claim detail with under-review, settlement, mandatory rejection, document replacement and deactivation controls |
 | `13-admin-payments.png` | Payment ledger and totals |
 | `14-admin-security.png` | Security statistics, events, login attempts, audit logs and supported investigation/unlock actions |
 | `15-route-access.png` | Customer redirected away from an admin route, with the browser URL visible |

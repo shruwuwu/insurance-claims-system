@@ -98,6 +98,7 @@ public final class ClaimDto {
             String originalFilename,
             String contentType,
             long fileSize,
+            boolean active,
             LocalDateTime uploadedAt
     ) {
     }

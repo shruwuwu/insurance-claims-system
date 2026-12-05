@@ -61,6 +61,23 @@ describe('admin page API rendering and actions', () => {
     expect((f.nativeElement as HTMLElement).textContent).toContain('APPROVED');h.verify();
   });
 
+  it('replaces and deactivates claim documents through the admin API', () => {
+    const f=TestBed.createComponent(AdminClaimDetailPage);f.detectChanges();const h=TestBed.inject(HttpTestingController);
+    const doc={documentId:31,originalFilename:'bill.pdf',contentType:'application/pdf',fileSize:10,active:true};
+    const claim={claimId:8,claimNumber:'CLM-8',claimStatus:'UNDER_REVIEW',requestedAmount:1000,policyCoverageAmount:1500,documents:[doc]};
+    h.expectOne(`${environment.apiUrl}/claims/8`).flush(claim);f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Deactivate document');
+    const file=new File(['%PDF'], 'replacement.pdf', {type:'application/pdf'});
+    f.componentInstance.replaceDocument(8,doc,{target:{files:[file]}} as unknown as Event);
+    const replace=h.expectOne({url:`${environment.apiUrl}/claims/8/documents/31`,method:'PUT'});
+    expect(replace.request.body instanceof FormData).toBe(true);replace.flush({...doc,originalFilename:'replacement.pdf'});
+    h.expectOne(`${environment.apiUrl}/claims/8`).flush({...claim,documents:[{...doc,originalFilename:'replacement.pdf'}]});
+    f.componentInstance.deactivateDocument(8,doc);
+    h.expectOne({url:`${environment.apiUrl}/claims/8/documents/31`,method:'DELETE'}).flush({...doc,active:false});
+    h.expectOne(`${environment.apiUrl}/claims/8`).flush({...claim,documents:[]});f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('No documents.');h.verify();
+  });
+
   it('renders payment totals from the payment ledger response', () => {
     const f=TestBed.createComponent(AdminPaymentsPage);f.detectChanges();const h=TestBed.inject(HttpTestingController);
     h.expectOne(`${environment.apiUrl}/payments`).flush([{paymentId:1,transactionRef:'TX1',customerName:'A',amount:1000,paymentStatus:'SUCCESS'},{paymentId:2,transactionRef:'TX2',customerName:'B',amount:200,paymentStatus:'FAILED'}]);f.detectChanges();

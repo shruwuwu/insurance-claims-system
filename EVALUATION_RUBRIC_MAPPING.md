@@ -4,11 +4,11 @@ Verification status means the strongest evidence currently available. Angular ha
 
 ## Criterion 1: Entities and CRUD operations — 10 marks
 
-- **Features:** Ten JPA entities and schema relationships; customer accounts can be deactivated/reactivated; products are deleted only if no policy history depends on them and otherwise deactivated; policies and claims use status transitions; payments, claim documents, security events, login attempts and audit logs preserve their history.
+- **Features:** Ten JPA entities and schema relationships; customer accounts can be deactivated/reactivated; products are deleted only if no policy history depends on them and otherwise deactivated; policies and claims use status transitions; claim documents can be replaced and deactivated while retaining their records; payments, security events, login attempts and audit logs preserve their history.
 - **Source files:** `src/main/java/com/bmsce/insurance/entity/`, `repository/`, `service/`, `controller/`, `database/schema.sql`, `frontend/src/app/admin-pages.ts`, `frontend/src/app/customer-pages.ts`.
-- **Endpoints:** `/api/auth/**`, `/api/customers/**`, `/api/products/**`, `/api/policies/**`, `/api/payments/**`, `/api/claims/**`, `/api/security/dashboard`.
+- **Endpoints:** `/api/auth/**`, `/api/customers/**`, `/api/products/**`, `/api/policies/**`, `/api/payments/**`, `/api/claims/**` including document upload/replace/deactivate/download, `/api/security/dashboard`.
 - **Demonstrate:** Admin creates/edits/deactivates/reactivates a customer; creates/edits/deactivates a product; customer purchases and pays for a policy and submits a claim; admin reviews it; show payment and security/audit history remains visible.
-- **Automated evidence:** `CustomerManagementTest` covers customer create/edit/deactivate/reactivate. `EndToEndFlowTest` covers product create/read/update/delete-or-deactivate, customer/profile/account operations, policy purchase/read/status transitions, append-only payment/document/claim/security/audit behavior and role boundaries.
+- **Automated evidence:** `CustomerManagementTest` covers customer create/edit/deactivate/reactivate. `EndToEndFlowTest` covers product create/read/update/delete-or-deactivate, customer/profile/account operations, policy purchase/read/status transitions, payment append-only behavior, claim document upload/read/replace/deactivate, claim transitions, security/audit behavior and role boundaries.
 - **Verification status:** **automated test**. The Angular controls are implemented, but visual workflows still need a manual browser check.
 
 ## Criterion 2: Form-level validation — 5 marks
@@ -42,7 +42,7 @@ Verification status means the strongest evidence currently available. Angular ha
 
 - **Features:** API-backed dashboards; simulated payment and receipts; printable policy receipt; claim status timeline, documents and settlement/rejection details; security dashboard with event investigation and account unlock; audit trail.
 - **Source files:** `ReportController.java`, `SecurityController.java`, `ClaimController.java`, `SecurityAuditService.java`, `frontend/src/app/customer-pages.ts`, `frontend/src/app/admin-pages.ts`.
-- **Endpoints:** `/api/reports/summary`, `/api/dashboard/customer`, `/api/payments/{id}/receipt`, `/api/claims/{id}`, `/api/claims/{id}/documents/{docId}`, `/api/security/dashboard`, `/api/security/events/{eventId}/investigate`, `/api/security/users/{userId}/unlock`.
+- **Endpoints:** `/api/reports/summary`, `/api/dashboard/customer`, `/api/payments/{id}/receipt`, `/api/claims/{id}`, `/api/claims/{id}/documents/{docId}` (GET/PUT/DELETE), `/api/security/dashboard`, `/api/security/events/{eventId}/investigate`, `/api/security/users/{userId}/unlock`.
 - **Demonstrate:** Show customer and admin statistics, simulate a failed and successful payment, print/save a policy receipt, review a claim timeline and attachment, investigate a security event, then show the audit trail.
 - **Automated evidence:** MockMvc workflow and Angular component tests cover the underlying API paths and rendering of representative states. Maven and Angular builds compile the full app.
 - **Verification status:** **needs manual browser check**. Print behavior and the complete live workflows have not been run in a browser.
@@ -62,7 +62,7 @@ Verification status means the strongest evidence currently available. Angular ha
 - No live browser verification is claimed in this document. Faculty demo behavior should be checked manually before evaluation.
 - Payments are simulated and do not connect to a real gateway.
 - Printable policy/payment receipts use the browser print dialog; there is no server-generated PDF.
-- Payment records and security/audit history are intentionally append-only; claim documents are immutable attachments.
-- The Angular initial bundle is about 634 kB. Its warning budget is 700 kB; routes are not currently lazy-loaded.
+- Payment records and security/audit history are intentionally append-only. Deactivated claim documents remain stored for historical integrity.
+- The Angular initial bundle is 635.02 kB. Its warning budget is 700 kB; routes are not currently lazy-loaded.
 - The local CORS/CSRF configuration is for localhost development and requires hardening before public deployment.
 - Maven test initialization recreates `insurance_test` from schema/sample SQL; it must remain separate from `insurance_db`.

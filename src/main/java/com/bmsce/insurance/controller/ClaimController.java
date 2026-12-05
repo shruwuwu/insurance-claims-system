@@ -85,6 +85,21 @@ public class ClaimController {
                 .body(loaded.resource());
     }
 
+    @PutMapping("/{id}/documents/{docId}")
+    public ResponseEntity<ClaimDocumentResponse> replaceDocument(@PathVariable Long id,
+                                                                  @PathVariable Long docId,
+                                                                  @RequestParam("file") MultipartFile file,
+                                                                  Authentication authentication) {
+        return ResponseEntity.ok(claimService.replaceDocument(id, docId, file, authentication.getName()));
+    }
+
+    @DeleteMapping("/{id}/documents/{docId}")
+    public ResponseEntity<ClaimDocumentResponse> deactivateDocument(@PathVariable Long id,
+                                                                    @PathVariable Long docId,
+                                                                    Authentication authentication) {
+        return ResponseEntity.ok(claimService.deactivateDocument(id, docId, authentication.getName()));
+    }
+
     private boolean isAdmin(Authentication authentication) {
         return authentication.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));

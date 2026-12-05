@@ -131,6 +131,7 @@ CREATE TABLE claim_documents (
     stored_filename VARCHAR(255) NOT NULL UNIQUE,
     content_type VARCHAR(100) NOT NULL,
     file_size BIGINT NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
     uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_claim_docs_claim FOREIGN KEY (claim_id) REFERENCES claims(claim_id) ON DELETE CASCADE,

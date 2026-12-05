@@ -267,60 +267,107 @@ public class ClaimService {
             throw new SecurityException("You can only upload documents for your own claims.");
         }
 
+        ValidatedUpload upload = validateUpload(file, username, "/api/claims/" + claimId + "/documents");
+
+        try {
+            Files.createDirectories(uploadRoot);
+            String storedFilename = UUID.randomUUID() + "." + upload.extension();
+            Path target = uploadRoot.resolve(storedFilename).normalize();
+            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+
+            ClaimDocument doc = new ClaimDocument();
+            doc.setClaim(claim);
+            doc.setOriginalFilename(upload.originalName());
+            doc.setStoredFilename(storedFilename);
+            doc.setContentType(upload.contentType());
+            doc.setFileSize(file.getSize());
+            doc.setUploadedAt(LocalDateTime.now());
+            doc.setActive(true);
+            ClaimDocument saved = claimDocumentRepository.save(doc);
+
+            securityAuditService.recordAudit(
+                    "CLAIM_DOCUMENT", saved.getDocumentId(), "UPLOADED", username,
+                    null, upload.originalName(), "Uploaded supporting document for claim " + claim.getClaimNumber()
+            );
+            return toDocumentDto(saved);
+        } catch (IOException ex) {
+            throw new RuntimeException("Failed to store supporting document safely.", ex);
+        }
+    }
+
+    @Transactional
+    public ClaimDocumentResponse replaceDocument(Long claimId, Long docId, MultipartFile file, String adminUsername) {
+        ClaimDocument doc = findDocument(claimId, docId);
+        if (!doc.isActive()) {
+            throw new IllegalArgumentException("Inactive documents cannot be replaced.");
+        }
+        ValidatedUpload upload = validateUpload(file, adminUsername,
+                "/api/claims/" + claimId + "/documents/" + docId);
+        String oldName = doc.getOriginalFilename();
+        String oldStoredFilename = doc.getStoredFilename();
+        String newStoredFilename = UUID.randomUUID() + "." + upload.extension();
+        try {
+            Files.createDirectories(uploadRoot);
+            Path target = uploadRoot.resolve(newStoredFilename).normalize();
+            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            doc.setOriginalFilename(upload.originalName());
+            doc.setStoredFilename(newStoredFilename);
+            doc.setContentType(upload.contentType());
+            doc.setFileSize(file.getSize());
+            doc.setUploadedAt(LocalDateTime.now());
+            ClaimDocument saved = claimDocumentRepository.save(doc);
+            Files.deleteIfExists(uploadRoot.resolve(oldStoredFilename).normalize());
+            securityAuditService.recordAudit("CLAIM_DOCUMENT", docId, "REPLACED", adminUsername,
+                    oldName, upload.originalName(), "Administrator replaced a claim document");
+            return toDocumentDto(saved);
+        } catch (IOException ex) {
+            throw new RuntimeException("Failed to replace supporting document safely.", ex);
+        }
+    }
+
+    @Transactional
+    public ClaimDocumentResponse deactivateDocument(Long claimId, Long docId, String adminUsername) {
+        ClaimDocument doc = findDocument(claimId, docId);
+        if (doc.isActive()) {
+            doc.setActive(false);
+            claimDocumentRepository.save(doc);
+            securityAuditService.recordAudit("CLAIM_DOCUMENT", docId, "DEACTIVATED", adminUsername,
+                    "ACTIVE", "INACTIVE", "Administrator removed the document from the claim view");
+        }
+        return toDocumentDto(doc);
+    }
+
+    private ValidatedUpload validateUpload(MultipartFile file, String username, String endpoint) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file cannot be empty.");
         }
         if (file.getSize() > MAX_FILE_BYTES) {
             throw new IllegalArgumentException("File exceeds maximum allowed size of 5 MB.");
         }
-
         String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         if (originalName.contains("..") || originalName.contains("/") || originalName.contains("\\")) {
-            securityAuditService.recordSecurityEvent(
-                    "INVALID_FILE_UPLOAD", Severity.HIGH, username, "127.0.0.1",
-                    "/api/claims/" + claimId + "/documents",
-                    "Blocked path traversal attempt in filename: " + originalName
-            );
+            securityAuditService.recordSecurityEvent("INVALID_FILE_UPLOAD", Severity.HIGH, username, "127.0.0.1",
+                    endpoint, "Blocked path traversal attempt in filename: " + originalName);
             throw new IllegalArgumentException("Invalid filename detected.");
         }
-
-        String ext = extractExtension(originalName);
+        String extension = extractExtension(originalName);
         String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
-        if (!ALLOWED_EXTENSIONS.contains(ext) || !ALLOWED_CONTENT_TYPES.contains(contentType)) {
-            securityAuditService.recordSecurityEvent(
-                    "INVALID_FILE_UPLOAD", Severity.MEDIUM, username, "127.0.0.1",
-                    "/api/claims/" + claimId + "/documents",
-                    "Blocked disallowed file upload '" + originalName + "' (contentType=" + contentType + ")"
-            );
+        if (!ALLOWED_EXTENSIONS.contains(extension) || !ALLOWED_CONTENT_TYPES.contains(contentType)) {
+            securityAuditService.recordSecurityEvent("INVALID_FILE_UPLOAD", Severity.MEDIUM, username, "127.0.0.1",
+                    endpoint, "Blocked disallowed file upload '" + originalName + "' (contentType=" + contentType + ")");
             throw new IllegalArgumentException("Only PDF, JPG, JPEG, and PNG supporting documents are allowed.");
         }
+        return new ValidatedUpload(originalName, extension, contentType);
+    }
 
-        try {
-            Files.createDirectories(uploadRoot);
-            String storedFilename = UUID.randomUUID() + "." + ext;
-            Path target = uploadRoot.resolve(storedFilename).normalize();
-            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+    private ClaimDocument findDocument(Long claimId, Long docId) {
+        return claimDocumentRepository.findByDocumentIdAndClaimClaimId(docId, claimId)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found for claim."));
+    }
 
-            ClaimDocument doc = new ClaimDocument();
-            doc.setClaim(claim);
-            doc.setOriginalFilename(originalName);
-            doc.setStoredFilename(storedFilename);
-            doc.setContentType(contentType);
-            doc.setFileSize(file.getSize());
-            doc.setUploadedAt(LocalDateTime.now());
-            ClaimDocument saved = claimDocumentRepository.save(doc);
-
-            securityAuditService.recordAudit(
-                    "CLAIM_DOCUMENT", saved.getDocumentId(), "UPLOADED", username,
-                    null, originalName, "Uploaded supporting document for claim " + claim.getClaimNumber()
-            );
-            return new ClaimDocumentResponse(
-                    saved.getDocumentId(), saved.getOriginalFilename(),
-                    saved.getContentType(), saved.getFileSize(), saved.getUploadedAt()
-            );
-        } catch (IOException ex) {
-            throw new RuntimeException("Failed to store supporting document safely.", ex);
-        }
+    private ClaimDocumentResponse toDocumentDto(ClaimDocument doc) {
+        return new ClaimDocumentResponse(doc.getDocumentId(), doc.getOriginalFilename(),
+                doc.getContentType(), doc.getFileSize(), doc.isActive(), doc.getUploadedAt());
     }
 
     @Transactional(readOnly = true)
@@ -332,8 +379,10 @@ public class ClaimService {
             throw new SecurityException("You are not authorized to download this document.");
         }
 
-        ClaimDocument doc = claimDocumentRepository.findByDocumentIdAndClaimClaimId(docId, claimId)
-                .orElseThrow(() -> new IllegalArgumentException("Document not found for claim."));
+        ClaimDocument doc = findDocument(claimId, docId);
+        if (!doc.isActive()) {
+            throw new IllegalArgumentException("Document is no longer active.");
+        }
 
         try {
             Path filePath = uploadRoot.resolve(doc.getStoredFilename()).normalize();
@@ -360,10 +409,9 @@ public class ClaimService {
     }
 
     private ClaimResponse toDto(Claim c) {
-        List<ClaimDocumentResponse> docs = claimDocumentRepository.findByClaimClaimIdOrderByUploadedAtDesc(c.getClaimId())
+        List<ClaimDocumentResponse> docs = claimDocumentRepository.findByClaimClaimIdAndActiveTrueOrderByUploadedAtDesc(c.getClaimId())
                 .stream()
-                .map(d -> new ClaimDocumentResponse(
-                        d.getDocumentId(), d.getOriginalFilename(), d.getContentType(), d.getFileSize(), d.getUploadedAt()))
+                .map(this::toDocumentDto)
                 .toList();
 
         // Week 14: LinkedList for chronological claim status history
@@ -401,5 +449,8 @@ public class ClaimService {
     }
 
     public record LoadedDocument(String originalFilename, String contentType, Resource resource) {
+    }
+
+    private record ValidatedUpload(String originalName, String extension, String contentType) {
     }
 }
