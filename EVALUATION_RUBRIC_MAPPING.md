@@ -1,80 +1,69 @@
-# BMSCE Evaluation Rubric Mapping
+# Evaluation Rubric Mapping
 
-This document records only behavior present in the repository. Build status is reported separately from workflows that need a configured MySQL database and browser session.
+Statuses below reflect source inspection and commands run in this workspace. UI workflows have not been browser-tested.
 
-## 1. Entities and CRUD Operations — 10 marks
+## 1. Entity CRUD and persistence — 10 marks
 
-**Implemented features:** Ten requested entity types are mapped to MySQL with JPA entities and repositories. Business records use appropriate status changes or immutable history. Customer-owned policies, claims, payments, and documents are checked against the signed-in customer. Admin management endpoints use Spring Security and/or method security.
+**Implemented:** JPA mappings, repositories, and REST endpoints exist for the requested entities. Customer/product deactivation and policy/claim transitions preserve relationships. Payments and security/audit history are append-only by design.
 
-**Relevant source:** `entity/`, `repository/`, `controller/`, `service/`, `security/SecurityConfig.java`, `database/schema.sql`.
+**Files:** `src/main/java/com/bmsce/insurance/entity`, `repository`, `controller`, `service`; `database/schema.sql`.
 
-**APIs:** Customers `/api/customers`; products `/api/products`; policies `/api/policies`; payments `/api/payments`; claims `/api/claims`; security `/api/security/dashboard`; report `/api/reports/summary`; authentication `/api/auth`.
+**APIs:** `/api/customers`, `/api/products`, `/api/policies`, `/api/payments`, `/api/claims`, `/api/security/dashboard`, `/api/auth`.
 
-**Demonstrate:** Register or sign in, edit own profile, create/edit/deactivate a customer as admin, create/edit/deactivate a product, purchase a policy, make a simulated payment, file/track a claim with a document, then review/settle or reject it as admin. Inspect the security dashboard for persisted login attempts, events, and audit records.
+**Demo:** Create a customer/product, purchase a policy, simulate payment, submit/review a claim, and inspect security history.
 
-**Verification status:** `mvn test` passed against the configured MySQL 8 database: 9 tests, 0 failures/errors/skips. This validates the existing automated integration/security/customer/Java concept suite. Not every entity exposes unrestricted CRUD: payment, login attempt, and audit history are intentionally immutable; claim documents have no delete endpoint; user is managed through registration/customer lifecycle/security unlock. The detailed mapping is in README.
+**Status:** Backend coverage exists and `mvn test` passed (9 tests). Per-entity CRUD was not fully exercised against MySQL. Angular does not yet expose every create/update/delete operation; mapping and gaps are listed in README.
 
-## 2. Form-Level Validation — 5 marks
+## 2. Form validation — 5 marks
 
-**Implemented features:** HTML required/type/min/pattern/date browser validation, claim amount/file checks in JavaScript, Jakarta Bean Validation on request DTOs, and service-level ownership/date/coverage/settlement rules. Uploads enforce extension/content type and 5 MB size on the server.
+**Implemented:** DTO Bean Validation and server-side business rules for registration, profile, product, policy, payment, claim and claim review. Angular login/register, profile, and claim starter forms use Reactive Forms.
 
-**Relevant source:** `dto/AuthDto.java`, `dto/CustomerDto.java`, `dto/ProductDto.java`, `dto/PolicyDto.java`, `dto/PaymentDto.java`, `dto/ClaimDto.java`, `service/ClaimService.java`, `exception/GlobalExceptionHandler.java`, `static/register.html`, `static/js/pages.js`.
+**Files:** `dto/*Dto.java`, `service/ClaimService.java`, `frontend/src/app/app.ts`.
 
-**APIs:** Validated endpoints include `/api/auth/register`, `/api/customers`, `/api/customers/me`, `/api/products`, `/api/policies/quote`, `/api/policies`, `/api/payments`, `/api/claims`, `/api/claims/{id}/approve`, and `/api/claims/{id}/reject`.
+**APIs:** `POST /api/auth/register`, `/api/products`, `/api/policies`, `/api/payments`, `/api/claims`; customer update and claim review routes.
 
-**Demonstrate:** Try blank/invalid registration, weak password, invalid phone, nonpositive product values, future incident date, a claim amount over coverage, and an unsupported or oversized file; then submit valid values and observe API results.
+**Demo:** Try invalid registration values and invalid claim values, then inspect the server response.
 
-**Verification status:** Implemented in current JavaScript frontend and backend. Angular Reactive Forms are absent because this is not an Angular application. Full invalid/valid browser workflow verification requires running with MySQL.
+**Status:** Backend validation exists. Angular field-level messages are rudimentary; comprehensive validation, file upload validation UI, and API field-error mapping are incomplete. Invalid and valid form submissions were not browser-tested.
 
-## 3. Angular to Backend Integration — 5 marks
+## 3. Angular to backend integration — 5 marks
 
-**Implemented features:** Existing JavaScript pages use same-origin `fetch` through `apiFetch`; the UI reads and writes actual API data and relies on session cookies. There is no hardcoded data substituted for the API.
+**Implemented:** Angular HttpClient calls the session-backed REST API with credentials; seven named service classes are available. CORS allows the local Angular origin.
 
-**Relevant source:** `src/main/resources/static/js/app.js`, `static/js/pages.js`, page-specific scripts, `controller/`, `service/`.
+**Files:** `frontend/src/app/app.ts`, `frontend/src/environments/environment.ts`, `SecurityConfig.java`.
 
-**APIs:** All `/api/**` endpoints listed in README and `docs/API.md` are called by the relevant pages.
+**APIs:** Service calls address auth, customers, products, policies, payments, claims, security and report endpoints.
 
-**Demonstrate:** Use the forms and dashboards to observe real API data; verify MySQL changes after customer/product/policy/payment/claim operations.
+**Demo:** Start backend and `ng serve`, sign in, and inspect real API data.
 
-**Verification status: NOT SATISFIED.** The rubric specifically calls for Angular migration when the current frontend is plain JavaScript. This repository has no Angular project, `HttpClient` services, Angular Reactive Forms, or Angular Router. The existing JS-to-Spring integration works as an application pattern but does not earn the requested Angular-specific criterion. Do not describe it as Angular integration.
+**Status:** Build verified; browser/API workflow not verified. Several pages are generic data views and some actions/forms are incomplete, so the criterion is only partially satisfied.
 
 ## 4. Routing — 5 marks
 
-**Implemented features:** Separate Spring-served pages, login redirect and role-aware page checks via `requireAuth`, role-restricted API operations, and query-string IDs for policy/claim detail. Backend security remains the actual authority boundary.
+**Implemented:** The rubric routes are declared, including `:id` paths, auth/role guards, and a not-found page. Guards restore a session using `/api/auth/me`.
 
-**Relevant source:** `static/*.html`, `static/js/app.js`, `security/SecurityConfig.java`, controller method authorization.
+**Files:** `frontend/src/app/app.routes.ts`, `app.config.ts`, `app.ts`.
 
-**APIs:** `/api/auth/me` supports login state; protected `/api/**` endpoints reject anonymous requests and admin endpoints reject customer roles.
+**Demo:** Refresh a protected route while signed in, then try customer access to an admin URL.
 
-**Demonstrate:** Sign in as customer and admin and follow each role's navigation. As a customer, try opening the admin pages/API; confirm the UI redirects and protected APIs return 403. Refresh a detail page with its `?id=` query parameter.
+**Status:** Angular production build passed. Browser refresh and role-denial behavior were not manually tested.
 
-**Verification status: PARTIAL.** Existing page navigation and backend access control are implemented. Angular Router, `:id` path routes, SPA guards, custom 404 handling, and refresh fallback for SPA routes are not implemented.
+## 5. Additional features — 5 marks
 
-## 5. Additional Features — 5 marks
+**Implemented in backend:** Simulated payments; report summaries; claim timeline data, document upload/download; security events, failed-login tracking, audit logs; policy status workflows.
 
-**Implemented features:** Simulated payment processing; database-derived dashboard statistics; printable policy receipt via browser print/Save as PDF; claim status timeline and settlement/rejection information; persisted security events, failed logins, locked accounts, audit log, investigation, and unlock actions.
+**Files/APIs:** `ReportController`, `ClaimController`, `SecurityController`, `/api/reports/summary`, `/api/dashboard/customer`, `/api/claims`, `/api/security/dashboard`.
 
-**Relevant source:** `PaymentServiceImpl.java`, `ReportController.java`, `SecurityAuditService.java`, `ClaimService.java`, `static/policy-details.html`, `static/security-dashboard.html`.
+**Demo:** Show dashboard values, simulate a payment, inspect the claim timeline/security records.
 
-**APIs:** `/api/payments`, `/api/payments/{id}/receipt`, `/api/reports/summary`, `/api/dashboard/customer`, `/api/claims/{id}`, `/api/security/dashboard`, `/api/security/events/{id}/investigate`, `/api/security/users/{id}/unlock`.
+**Status:** Backend endpoints exist and current test suite passes. Angular visualizations, printable receipts, claim timeline, file controls, and security investigation controls remain incomplete; no live UI demonstration was performed.
 
-**Demonstrate:** Complete a simulated payment; print a policy receipt to PDF; file a claim and inspect its timeline as customer; review it as admin and show status/settlement; generate failed logins and inspect/unlock in security dashboard.
+## Faculty demonstration sequence
 
-**Verification status:** Implemented in source. Gateway is simulated, not a real payment provider. Policy receipt uses browser printing, not a server-generated PDF. Database-backed behavior must be demonstrated with MySQL configured.
+1. Start MySQL and Spring Boot, then Angular.
+2. Browse public products; register or sign in with a privately configured local account.
+3. Show customer dashboard/profile, purchase a product, inspect policies, simulate payment, and submit a claim.
+4. Sign in as admin; show report data and inspect customer/product/policy/claim/security screens.
+5. Explain that payment and audit/security records are append-only and show the README CRUD table.
 
-## Practical Faculty Demonstration Checklist
-
-1. Start MySQL and the Spring Boot app; show the home/login page and explain the single-origin application architecture.
-2. Register a customer with valid details, then attempt invalid email, weak password, or invalid phone and show the field/browser rejection.
-3. Sign in as customer; browse database-backed products and inspect dashboard values.
-4. Purchase a policy, show quote calculation and pending policy, make a simulated payment, and show the payment ledger/receipt.
-5. Print a policy receipt and choose Save as PDF.
-6. Submit a claim with a document; show claim status, submission date, and timeline. Try a claim above coverage to show validation.
-7. Sign out and sign in as admin; create/edit/deactivate a product or customer and show the admin dashboard.
-8. Review the claim, approve with a settlement or reject with a reason, then show the customer-facing updated status.
-9. Show failed-login/security events and audit history, investigate an event, and unlock a locked account if one was generated.
-10. Explain that payment is simulated and clearly call out the Angular migration and Angular Router as remaining rubric gaps.
-
-## Build and Test Verification
-
-`mvn test` completed successfully on 2026-12-05: 9 tests passed, 0 failures, 0 errors, 0 skipped. MySQL 8 was available to the integration tests. This test suite does not automate every manual browser form and route in the demonstration checklist; those should be verified live as described in `docs/TESTING.md`.
+Do not claim an item as verified until its live UI/API workflow has been demonstrated.

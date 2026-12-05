@@ -2,6 +2,8 @@
 
 This guide describes concepts that are present in the project's Java source. Examples are copied from the named classes. For a short source index, see [JAVA_SYLLABUS_MAPPING.md](JAVA_SYLLABUS_MAPPING.md); for short spoken answers, see [docs/VIVA.md](docs/VIVA.md); the project overview and demo account instructions are in [README.md](README.md).
 
+The Angular client in `frontend/` is separate TypeScript code and does not alter these Java examples. The Spring backend remains the source of API validation, session authentication, role checks, and database persistence. Angular coverage is still partial; see `EVALUATION_RUBRIC_MAPPING.md` before describing UI features in a viva.
+
 ### Java program structure — Week 1: Structure of a Java Program
 
 The entry point is `src/main/java/com/bmsce/insurance/InsuranceClaimsApplication.java`, class `InsuranceClaimsApplication`. It has a package declaration, imports, an annotated class, and a `main` method that starts Spring Boot:
