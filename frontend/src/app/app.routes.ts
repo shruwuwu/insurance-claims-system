@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { AuthPage, DataPage, NotFound } from './app';
-import { authGuard, roleGuard } from './app.config';
+import { authGuard, roleGuard } from './auth.guards';
 
 export const routes: Routes = [
  {path:'login',component:AuthPage},{path:'register',component:AuthPage},{path:'products',component:DataPage},
