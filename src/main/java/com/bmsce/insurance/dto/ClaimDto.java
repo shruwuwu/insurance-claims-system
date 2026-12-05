@@ -4,6 +4,8 @@ import com.bmsce.insurance.entity.DomainEnums.ClaimStatus;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -19,6 +21,7 @@ public final class ClaimDto {
         private Long policyId;
 
         @NotNull(message = "Incident date is required")
+        @PastOrPresent(message = "Incident date cannot be in the future")
         private LocalDate incidentDate;
 
         @NotBlank(message = "Incident description is required")
@@ -26,6 +29,7 @@ public final class ClaimDto {
 
         @NotNull(message = "Requested claim amount is required")
         @DecimalMin(value = "100.00", message = "Requested amount must be at least 100")
+        @Positive(message = "Requested amount must be positive")
         private BigDecimal requestedAmount;
 
         public Long getPolicyId() {
@@ -64,6 +68,7 @@ public final class ClaimDto {
     public static class ApproveClaimRequest {
         @NotNull(message = "Settlement amount is required")
         @DecimalMin(value = "1.00", message = "Settlement amount must be positive")
+        @Positive(message = "Settlement amount must be positive")
         private BigDecimal settlementAmount;
 
         public BigDecimal getSettlementAmount() {

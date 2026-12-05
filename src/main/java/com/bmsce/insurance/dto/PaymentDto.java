@@ -2,6 +2,8 @@ package com.bmsce.insurance.dto;
 
 import com.bmsce.insurance.entity.DomainEnums.PaymentStatus;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -13,6 +15,8 @@ public final class PaymentDto {
     public static class PaymentRequest {
         @NotNull(message = "Policy ID is required")
         private Long policyId;
+        @NotBlank(message = "Payment method is required")
+        @Pattern(regexp = "CARD|UPI|NET_BANKING", message = "Choose CARD, UPI, or NET_BANKING")
         private String paymentMethod = "CARD";
         private boolean simulateFailure = false;
 

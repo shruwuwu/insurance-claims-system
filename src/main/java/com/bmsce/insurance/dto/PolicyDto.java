@@ -5,6 +5,8 @@ import com.bmsce.insurance.entity.DomainEnums.ProductCategory;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PastOrPresent;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -18,7 +20,9 @@ public final class PolicyDto {
         @NotNull(message = "Product ID is required")
         private Long productId;
 
+        @NotNull(message = "Coverage amount is required")
         @DecimalMin(value = "1000.00", message = "Coverage amount must be at least 1000")
+        @Positive(message = "Coverage amount must be positive")
         private BigDecimal coverageAmount;
 
         @Min(value = 1, message = "Duration must be at least 1 month")
@@ -53,8 +57,12 @@ public final class PolicyDto {
         @NotNull(message = "Product ID is required")
         private Long productId;
 
+        @DecimalMin(value = "1000.00", message = "Coverage amount must be at least 1000")
+        @Positive(message = "Coverage amount must be positive")
         private BigDecimal coverageAmount;
+        @Min(value = 1, message = "Duration must be at least 1 month")
         private Integer durationMonths;
+        @PastOrPresent(message = "Policy start date cannot be in the future")
         private LocalDate startDate;
 
         public Long getProductId() {

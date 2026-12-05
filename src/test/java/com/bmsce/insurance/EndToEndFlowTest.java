@@ -71,6 +71,11 @@ class EndToEndFlowTest {
             createdProductId = objectMapper.readTree(prodRes.getResponse().getContentAsString()).get("productId").asLong();
 
             // 2. Customer registers and logs in
+            mockMvc.perform(post("/api/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\":\"weak_" + uname + "\",\"email\":\"bad-email\",\"password\":\"123456\",\"fullName\":\"Invalid User\",\"phone\":\"abc\",\"address\":\"Test\"}"))
+                    .andExpect(status().isBadRequest());
+
             String regJson = """
                     {
                       "username": "%s",

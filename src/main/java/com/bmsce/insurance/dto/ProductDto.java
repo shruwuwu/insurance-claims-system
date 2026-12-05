@@ -6,6 +6,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -26,9 +27,11 @@ public final class ProductDto {
 
         @NotNull(message = "Coverage amount is required")
         @DecimalMin(value = "1000.00", message = "Coverage amount must be at least 1000")
+        @Positive(message = "Coverage amount must be positive")
         private BigDecimal coverageAmount;
 
         @DecimalMin(value = "100.00", message = "Base premium must be at least 100")
+        @Positive(message = "Base premium must be positive")
         private BigDecimal basePremium;
 
         @Min(value = 1, message = "Duration must be at least 1 month")

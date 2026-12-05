@@ -269,6 +269,10 @@ The project uses `ArrayList` for policy results and `LinkedList` for a claim sta
 
 ## CONCEPTS THAT COULD BE ADDED
 
+### Backend form validation in request DTOs
+
+The REST API validates request objects before service methods run. For example, `AuthDto.RegisterRequest` uses `@NotBlank`, `@Email`, `@Size`, and `@Pattern` for username, email, password, and phone; `ClaimDto.SubmitClaimRequest` uses `@NotNull`, `@PastOrPresent`, `@NotBlank`, `@DecimalMin`, and `@Positive`. Controllers mark request bodies with `@Valid`, and `GlobalExceptionHandler` converts invalid field values into a clear 400 response. Service checks still enforce rules that depend on database records, such as claim ownership and available policy coverage.
+
 The requested concepts above are present in source, so no additional syllabus concept is needed to describe the current implementation. These topics are not shown as separate project demonstrations:
 
 - Week 12, multithreading and thread control: not demonstrated. `NotificationQueueService` uses synchronized methods to protect the shared queue, but the project has no explicit thread creation or coordination example.

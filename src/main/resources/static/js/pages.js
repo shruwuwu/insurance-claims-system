@@ -86,9 +86,18 @@ async function showReceipt(id) {
 async function submitClaimPage() {
     const policies = await apiFetch('/api/policies');
     const active = policies.filter(p => p.policyStatus === 'ACTIVE');
+    const policyById = new Map(active.map(p => [String(p.policyId), p]));
+    const incidentDateInput = document.getElementById('incidentDate');
+    if (incidentDateInput) incidentDateInput.max = new Date().toISOString().slice(0, 10);
     document.getElementById('policyId').innerHTML = active.map(p => `<option value="${p.policyId}">${escapeHtml(p.policyNumber)} — ${escapeHtml(p.productName)} (cover ${formatINR(p.coverageAmount)})</option>`).join('') || '<option value="">No active policies</option>';
     document.getElementById('claim-form').addEventListener('submit', async e => {
         e.preventDefault();
+        const requestedAmount = Number(document.getElementById('requestedAmount').value);
+        const selectedPolicy = policyById.get(document.getElementById('policyId').value);
+        const file = document.getElementById('documentFile')?.files[0];
+        if (!selectedPolicy) return showAlert('alert-box', 'Choose an active policy.');
+        if (!(requestedAmount > 0) || requestedAmount > Number(selectedPolicy.coverageAmount)) return showAlert('alert-box', `Claim amount must be positive and cannot exceed eligible coverage (${formatINR(selectedPolicy.coverageAmount)}).`);
+        if (file && (file.size > 5 * 1024 * 1024 || !/\.(pdf|jpe?g|png)$/i.test(file.name))) return showAlert('alert-box', 'Choose a PDF, JPG, JPEG or PNG file up to 5 MB.');
         try {
             const claim = await apiFetch('/api/claims', { method: 'POST', body: JSON.stringify({ policyId: Number(document.getElementById('policyId').value), incidentDate: document.getElementById('incidentDate').value, incidentDescription: document.getElementById('incidentDescription').value.trim(), requestedAmount: Number(document.getElementById('requestedAmount').value) }) });
             showAlert('alert-box', `Claim ${claim.claimNumber} submitted.`, 'success');

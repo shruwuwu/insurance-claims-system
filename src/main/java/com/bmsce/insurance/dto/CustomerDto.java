@@ -3,6 +3,8 @@ package com.bmsce.insurance.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Past;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -32,6 +34,7 @@ public final class CustomerDto {
         private String fullName;
 
         @NotBlank(message = "Phone is required")
+        @Pattern(regexp = "^[+0-9() .-]{7,20}$", message = "Enter a valid phone number")
         private String phone;
 
         @NotBlank(message = "Address is required")
@@ -41,6 +44,7 @@ public final class CustomerDto {
         @Email(message = "Enter a valid email")
         private String email;
 
+        @Past(message = "Date of birth must be in the past")
         private LocalDate dateOfBirth;
         private String idProofNumber;
 
@@ -100,6 +104,7 @@ public final class CustomerDto {
 
         @NotBlank(message = "Password is required")
         @Size(min = 6, max = 100, message = "Password must be at least 6 characters")
+        @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d).+$", message = "Password must contain at least one letter and one number")
         private String password;
 
         public String getUsername() {

@@ -87,6 +87,7 @@
                     <td>
                         <div class="d-flex flex-wrap gap-1">
                             <button class="btn btn-sm btn-outline-navy" onclick="viewPolicy(${p.policyId})">View</button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="printPolicyReceipt(${p.policyId})">Policy receipt</button>
                             ${!isAdmin && p.policyStatus === 'PENDING' ? `<a href="/payment.html?policyId=${p.policyId}" class="btn btn-sm btn-success">Pay</a>` : ''}
                             ${!isAdmin && p.policyStatus === 'ACTIVE' ? `<a href="/submit-claim.html?policyId=${p.policyId}" class="btn btn-sm btn-primary">Claim</a>` : ''}
                             ${p.policyStatus === 'ACTIVE' || p.policyStatus === 'EXPIRED' ? `<button class="btn btn-sm btn-outline-primary" onclick="policyAction(${p.policyId}, 'renew')">Renew</button>` : ''}
@@ -122,6 +123,16 @@
         } catch (err) {
             showAlert('alert-box', err.message, 'danger');
         }
+    }
+
+    async function printPolicyReceipt(id) {
+        const popup = window.open('', '_blank');
+        if (!popup) return showAlert('alert-box', 'Allow pop-ups to open the printable policy receipt.');
+        try {
+            const p = await apiFetch(`/api/policies/${id}`);
+            popup.document.write(`<!doctype html><html><head><title>Policy ${escapeHtml(p.policyNumber)} receipt</title><style>body{font:16px Arial,sans-serif;max-width:720px;margin:48px auto;color:#17233b}h1{color:#16325c}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{text-align:left;padding:12px;border-bottom:1px solid #ddd}footer{margin-top:36px;color:#667}</style></head><body><h1>BMSCE Insurance</h1><h2>Policy receipt</h2><table><tr><th>Policy number</th><td>${escapeHtml(p.policyNumber)}</td></tr><tr><th>Customer</th><td>${escapeHtml(p.customerName)}</td></tr><tr><th>Product</th><td>${escapeHtml(p.productName)}</td></tr><tr><th>Coverage</th><td>${formatINR(p.coverageAmount)}</td></tr><tr><th>Premium</th><td>${formatINR(p.premiumAmount)}</td></tr><tr><th>Validity</th><td>${escapeHtml(p.startDate)} to ${escapeHtml(p.endDate)}</td></tr><tr><th>Status</th><td>${escapeHtml(p.policyStatus)}</td></tr></table><footer>Generated from the Insurance Policy and Claims Management System.</footer><script>window.onload=()=>window.print()<\/script></body></html>`);
+            popup.document.close();
+        } catch (err) { popup.close(); showAlert('alert-box', err.message, 'danger'); }
     }
 
     function closeDetail() {
