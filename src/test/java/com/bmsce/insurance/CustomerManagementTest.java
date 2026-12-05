@@ -55,6 +55,10 @@ class CustomerManagementTest {
             mvc.perform(delete("/api/customers/" + customerId).session(admin))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
             assertFalse(users.findById(userId).orElseThrow().isEnabled());
+
+            mvc.perform(put("/api/customers/" + customerId + "/activate").session(admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+            assertTrue(users.findById(userId).orElseThrow().isEnabled());
         } finally {
             if (userId != null) {
                 customers.findByUserUsername(username).ifPresent(customers::delete);

@@ -150,6 +150,17 @@ public class CustomerService {
         return toDto(customer);
     }
 
+    @Transactional
+    public CustomerResponse activateCustomer(Long customerId, String adminUsername) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new IllegalArgumentException("Customer not found: " + customerId));
+        customer.getUser().setEnabled(true);
+        userRepository.save(customer.getUser());
+        securityAuditService.recordAudit("CUSTOMER", customerId, "ACTIVATED", adminUsername,
+                "INACTIVE", "ACTIVE", "Admin reactivated customer account");
+        return toDto(customer);
+    }
+
     public CustomerResponse toDto(Customer c) {
         return new CustomerResponse(
                 c.getCustomerId(),

@@ -48,6 +48,13 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.deactivateCustomer(id, authentication.getName()));
     }
 
+    @PutMapping("/{id}/activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CustomerResponse> activateByAdmin(@PathVariable Long id,
+                                                            Authentication authentication) {
+        return ResponseEntity.ok(customerService.activateCustomer(id, authentication.getName()));
+    }
+
     @GetMapping("/me")
     public ResponseEntity<CustomerResponse> getMyProfile(Authentication authentication) {
         return ResponseEntity.ok(customerService.getMyProfile(authentication.getName()));

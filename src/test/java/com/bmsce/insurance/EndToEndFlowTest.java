@@ -40,6 +40,7 @@ class EndToEndFlowTest {
         String uname = "e2e_" + System.currentTimeMillis();
         Long createdProductId = null;
         Long createdPolicyId = null;
+        Long rejectedPolicyId = null;
         Long createdClaimId = null;
         Long rejectedClaimId = null;
         Long createdCustomerId = null;
@@ -107,6 +108,8 @@ class EndToEndFlowTest {
             // Protected routes reject anonymous users and customer access to admin data.
             mockMvc.perform(get("/api/policies")).andExpect(status().isUnauthorized());
             mockMvc.perform(get("/api/reports/summary").session(custSession)).andExpect(status().isForbidden());
+            mockMvc.perform(put("/api/customers/" + createdCustomerId + "/activate").session(custSession))
+                    .andExpect(status().isForbidden());
 
             // 3. Customer requests quotation and purchases policy
             mockMvc.perform(post("/api/policies/quote")
@@ -124,6 +127,16 @@ class EndToEndFlowTest {
                     .andExpect(jsonPath("$.policyStatus").value("PENDING"))
                     .andReturn();
             createdPolicyId = objectMapper.readTree(polRes.getResponse().getContentAsString()).get("policyId").asLong();
+
+            MvcResult rejectedPolicy = mockMvc.perform(post("/api/policies")
+                            .session(custSession).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"productId\":" + createdProductId + ",\"durationMonths\":12}"))
+                    .andExpect(status().isCreated()).andReturn();
+            rejectedPolicyId = objectMapper.readTree(rejectedPolicy.getResponse().getContentAsString()).get("policyId").asLong();
+            mockMvc.perform(put("/api/policies/" + createdPolicyId + "/approve").session(adminSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.policyStatus").value("ACTIVE"));
+            mockMvc.perform(put("/api/policies/" + rejectedPolicyId + "/reject").session(adminSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.policyStatus").value("REJECTED"));
 
             // 4. Customer simulates failed payment, then succeeds -> policy becomes ACTIVE
             mockMvc.perform(post("/api/payments")
@@ -199,6 +212,9 @@ class EndToEndFlowTest {
                             .content("{\"settlementAmount\":22000}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.claimStatus").value("APPROVED"));
+            mockMvc.perform(put("/api/claims/" + createdClaimId + "/settle").session(adminSession))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.claimStatus").value("SETTLED"));
 
             // A second claim exercises the rejection path and persists the reason.
             MvcResult rejectedRes = mockMvc.perform(post("/api/claims")
@@ -209,12 +225,21 @@ class EndToEndFlowTest {
                     .andReturn();
             rejectedClaimId = objectMapper.readTree(rejectedRes.getResponse().getContentAsString()).get("claimId").asLong();
             mockMvc.perform(put("/api/claims/" + rejectedClaimId + "/reject")
+                            .session(adminSession).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"rejectionReason\":\" \"}"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(put("/api/claims/" + rejectedClaimId + "/reject")
                             .session(adminSession)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"rejectionReason\":\"Supporting evidence is incomplete\"}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.claimStatus").value("REJECTED"))
                     .andExpect(jsonPath("$.rejectionReason").value("Supporting evidence is incomplete"));
+
+            // A product with policy history is deactivated rather than hard-deleted.
+            mockMvc.perform(delete("/api/products/" + createdProductId).session(adminSession))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("deactivated")));
 
             // 8. Admin reports endpoint
             mockMvc.perform(get("/api/reports/summary").session(adminSession))
@@ -239,6 +264,9 @@ class EndToEndFlowTest {
             }
             if (createdPolicyId != null) {
                 policyRepository.deleteById(createdPolicyId);
+            }
+            if (rejectedPolicyId != null) {
+                policyRepository.deleteById(rejectedPolicyId);
             }
             if (createdProductId != null) {
                 productRepository.deleteById(createdProductId);
