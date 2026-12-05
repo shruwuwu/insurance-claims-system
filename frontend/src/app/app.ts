@@ -223,9 +223,9 @@ export class AuthPage {
         <form class="card card-body mb-4" [formGroup]="activeForm" (ngSubmit)="save()">
           @for (field of fields(); track field) {
             <label class="form-label">{{ field }}
-              <input class="form-control" [formControlName]="field" [type]="field.includes('Date') ? 'date' : 'text'" (blur)="refreshForm()" />
+              <input class="form-control" [formControlName]="field" [type]="field.toLowerCase().includes('date') ? 'date' : 'text'" [max]="field === 'incidentDate' ? today : null" (blur)="refreshForm()" />
               @if (formVersion() >= 0 && activeForm.get(field)?.touched && activeForm.get(field)?.invalid) {
-                <small class="text-danger">{{ field }} is required or invalid.</small>
+                <small class="text-danger">{{ activeForm.get(field)?.errors?.['futureDate'] ? 'Incident date cannot be in the future.' : field + ' is required or invalid.' }}</small>
               }
             </label>
           }
@@ -288,6 +288,7 @@ export class DataPage {
   private api = inject(ApiService);
   private router = inject(Router);
   path = location.pathname;
+  today = this.localDateToday();
   title = decodeURIComponent(this.path.split('/').filter(Boolean).pop() || 'Dashboard').replace(/-/g, ' ');
   loading = signal(true);
   error = signal('');
@@ -299,6 +300,12 @@ export class DataPage {
 
   constructor(private fb: FormBuilder) {
     this.load();
+  }
+
+  private localDateToday() {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    return now.toISOString().slice(0, 10);
   }
 
   private watchForm(form: FormGroup) {
@@ -315,7 +322,7 @@ export class DataPage {
     this.fields.set(['policyId', 'incidentDate', 'incidentDescription', 'requestedAmount']);
     this.watchForm(this.fb.group({
       policyId: ['', Validators.required],
-      incidentDate: ['', Validators.required],
+      incidentDate: ['', [Validators.required, (control) => control.value && control.value > this.today ? { futureDate: true } : null]],
       incidentDescription: ['', Validators.required],
       requestedAmount: ['', [Validators.required, Validators.min(100)]],
     }));

@@ -12,6 +12,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDate;
 
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 class EndToEndFlowTest {
 
     @Autowired private MockMvc mockMvc;
@@ -145,6 +147,14 @@ class EndToEndFlowTest {
 
             // 5. Customer submits invalid claim (excess amount), then valid claim
             String today = LocalDate.now().toString();
+            String tomorrow = LocalDate.now().plusDays(1).toString();
+            mockMvc.perform(post("/api/claims")
+                            .session(custSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"policyId\":" + createdPolicyId + ",\"incidentDate\":\"" + tomorrow + "\",\"incidentDescription\":\"Future incident\",\"requestedAmount\":1000}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Incident date cannot be in the future"));
+
             mockMvc.perform(post("/api/claims")
                             .session(custSession)
                             .contentType(MediaType.APPLICATION_JSON)

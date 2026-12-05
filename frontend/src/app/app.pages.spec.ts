@@ -70,4 +70,19 @@ describe('API page rendering', () => {
     expect(page.textContent).not.toContain('No records found.');
     http.verify();
   });
+
+  it('sets a date maximum and shows an error for a future claim incident date', async () => {
+    const { fixture, http } = await renderPage('/customer/claims/new');
+    const page = fixture.nativeElement as HTMLElement;
+    const dateInput = page.querySelector<HTMLInputElement>('input[type="date"]');
+    expect(dateInput?.getAttribute('max')).toBe(fixture.componentInstance.today);
+
+    const control = fixture.componentInstance.form()?.get('incidentDate');
+    control?.setValue('2999-01-01');
+    control?.markAsTouched();
+    fixture.componentInstance.refreshForm();
+    await fixture.whenStable();
+    expect(page.textContent).toContain('Incident date cannot be in the future.');
+    http.verify();
+  });
 });
